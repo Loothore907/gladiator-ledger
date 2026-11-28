@@ -794,7 +794,8 @@ The contest opened on Nov 11, 2026. Everything in this repository was written af
 
 - **What Ledger takes from Gladiator.** It reads Gladiator's output files (the sealed match and validation
   records). It imports no Gladiator code. One small file is copied from it and marked as such:
-  `ledger/scoring.py`, the rule that judges a pair of attempts.
+  `ledger/scoring.py`, the rule that judges a pair of attempts. The page's stylesheet of colours and fonts,
+  `site/tokens.css`, is copied from the Gladiator Bench design and marked the same way.
 - **Who wrote it.** The code, tests and documentation in both projects were written by Claude (Anthropic) working
   as a coding agent under the owner's direction. The owner set the goals and made the product, budget and
   publishing decisions.
