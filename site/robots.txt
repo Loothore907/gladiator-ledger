@@ -1,0 +1,6 @@
+# ledger.gladiatorbench.com: the page is meant to be found. Its scripts and data stay open to crawlers, because a
+# search engine that renders the page needs them. The race runner and the record service turn crawlers away.
+User-agent: *
+Allow: /
+
+Sitemap: https://ledger.gladiatorbench.com/sitemap.xml
