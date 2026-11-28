@@ -4001,12 +4001,13 @@ async function start() {
     status.classList.add('error');
     return;
   }
-  await setUpKeys(); // keys kept from earlier in this tab first, so the first look at the runner knows of them
+  // The live record, if one is published: records newer than this page join the graph. One that answers at once
+  // is counted before the first workflow is listed; a slower one (a host waking up) is not waited for. Asked
+  // first, so nothing below delays it.
+  const caught = catchUp();
+  await setUpKeys(); // keys kept from earlier in this tab, so the first look at the runner knows of them
   announceLive();
   setUpSignIn();
-  // The live record, if one is published: records newer than this page join the graph. One that answers at once
-  // is counted before the first workflow is listed; a slower one (a host waking up) is not waited for.
-  const caught = catchUp();
   await Promise.race([caught, new Promise((done) => setTimeout(done, 1200))]);
   caught.then(async (first) => {
     await recordArrived(first);
