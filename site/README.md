@@ -46,16 +46,27 @@ which and why beside the button, with the cap of that race, and sends it with th
 one set of conditions is sent none. A model on the runner's list that has no attempt anywhere in the record is
 marked "not yet tried here" on its card; where the record cannot give an estimate the panel says so, and the cap.
 
-**A race paid for with the visitor's own API key.** A hosted runner may take one (`gladiator serve --own-keys`;
-`own_keys` in its `/options`). The page then offers "Race them here with my own API key" in the live panel: a
-hidden field for each provider the two chosen models need, what happens to the key said in full beside it, and
-the race button off until each field is filled. The key goes to the runner inside the request that starts the
-race and is kept nowhere else: in this tab's memory only, never in storage or the address, gone on a reload.
-Such a race is one scenario (no batches), needs no sign-in and touches none of the runner's budgets; the panel
-shows its cap and how many one visitor may start in an hour. A key the provider refuses comes back as the
-runner's own sentence, with nothing run. For a published runner the page learns that it takes keys from
-`"own_keys": true` in `data/live.json`, so it can offer the button without contacting the runner first; nothing
-is sent until the button is pressed. Without that entry the published page does not offer it.
+**A race paid for with the visitor's own API keys.** A hosted runner may take them (`gladiator serve --own-keys`;
+`own_keys` in its `/options`). The page then shows a key box at the top (`#keys`, `setUpKeys` in `app.js`): four
+hidden fields, Anthropic, OpenAI, Google Gemini and OpenRouter, each named with its `.env` variable, any number
+filled and at least one to race, with what happens to a key said in full beside them. With keys in, step 2 lists
+the models of those providers only (a box shows the rest, as record only), the live panel names any key a pair
+still needs, and its "Add my own API keys" button opens the same box. A key goes to the runner inside the request
+that starts a race, for the providers that race needs, and is kept nowhere else but this tab's session storage: a
+reload keeps it, closing the tab or the browser forgets it, and "Forget my keys" clears it at once. Never in local
+storage, the address, the page or a report. Such a race is one scenario (no batches), needs no sign-in and
+touches none of the runner's budgets; the panel shows its cap and how many one visitor may start in an hour. A
+key the provider refuses comes back as the runner's own sentence, with nothing run. For a published runner the
+page learns that it takes keys from `"own_keys": true` in `data/live.json`, so it can show the box without
+contacting the runner first; nothing is sent until keys are added. Without that entry, or with a runner named in
+the address (`?runner=`, which pays with the key it holds), the box is not shown.
+
+**No sign-in button.** The page has no sign-in button or code box (owner, 2026-11-28). An invitation link
+(`?invite=...`) still signs a browser in for the hosted runner's own budgets, for the project's own testing.
+
+**Site navigation.** The top bar is the same on every Gladiator Bench address (gladiator-core
+`design/DESIGN.md`, "Site navigation"): the brand and Home go to gladiatorbench.com, then Ledger (marked as the
+page that is open) and the source; the foot repeats the way home.
 
 **The live record.** Or at once, where the page reads a live record: Ledger's own small service (`ledger serve`,
 `ledger/live.py`) that keeps the whole record in one Relate store and takes in each race as the runner files it.

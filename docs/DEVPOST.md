@@ -117,11 +117,11 @@ from a clone shows the record as it ships and says so.
 **The live race, with your own API key** (the only part that needs one; README, "Race two models live, with your
 own API key"). Two ways, the same engine and tests.
 
-*On the hosted page.* Open https://ledger.gladiatorbench.com/, pick a workflow and two models, press "Race them
-here with my own API key", paste the key of each model's provider and press "Race them live". 23 models of four
-providers (OpenRouter, Anthropic, OpenAI, Google). The key goes to the race runner with that race and to its
-provider; it is checked first for nothing, used for the one race and kept in no file, log or record; the page
-holds it in that tab only. A race costs at most $0.40 between small models and $1.00 with a mid-tier one, shown
+*On the hosted page.* Open https://ledger.gladiatorbench.com/, add your keys in the key box at the top (any of
+Anthropic, OpenAI, Google Gemini and OpenRouter; one is enough), pick a workflow and two models of those
+providers and press "Race them live". 23 models of four providers. A key goes to the race runner with a race and
+to its provider; it is checked first for nothing, used for the one race and kept in no file, log or record; the
+page holds it in that tab only, through a reload, until the tab is closed. A race costs at most $0.40 between small models and $1.00 with a mid-tier one, shown
 before you press.
 
 *On your own machine,* where the key never leaves it. The race runner is Gladiator, the open engine the matches were played on. It reads the key from

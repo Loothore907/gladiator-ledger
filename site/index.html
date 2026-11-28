@@ -13,7 +13,17 @@
 </head>
 <body>
 <header class="top">
-  <p class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3c-6.5 0-11 4.8-11 11.5V24l4 4h4v-9H9.5v-3h13v3H19v9h4l4-4v-9.5C27 7.8 22.5 3 16 3z" fill="#e8d6b0"/><path d="M16 3v9" stroke="#dd7430" stroke-width="3"/></svg>Gladiator Ledger</p>
+  <!-- The same top bar as gladiatorbench.com and the race runner's pages: the brand goes home, and the links are
+       the one site map of Gladiator Bench (gladiator-core design/DESIGN.md, "Site navigation"). -->
+  <nav class="site-nav" aria-label="Gladiator Bench">
+    <a class="brand" href="https://gladiatorbench.com/"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3c-6.5 0-11 4.8-11 11.5V24l4 4h4v-9H9.5v-3h13v3H19v9h4l4-4v-9.5C27 7.8 22.5 3 16 3z" fill="#e8d6b0"/><path d="M16 3v9" stroke="#dd7430" stroke-width="3"/></svg>Gladiator</a>
+    <div class="navlinks">
+      <a href="https://gladiatorbench.com/">Home</a>
+      <a href="https://ledger.gladiatorbench.com/" aria-current="page">Ledger</a>
+      <a href="https://github.com/Loothore907/gladiator-core">Open source</a>
+    </div>
+  </nav>
+  <p class="eyebrow">Gladiator Ledger</p>
   <h1>Of these two models, which does <em>this</em> task better?</h1>
   <p class="lede">Ledger answers from head-to-head matches: two models play the same freshly generated worlds of a
     tool-using workflow, and each pair of attempts is judged. It makes a claim about one task, never a general
@@ -21,23 +31,41 @@
     flow, the record of the closest tested workflow is a starting point, and a match on your task is the evidence.</p>
   <p id="status" class="status" role="status" aria-live="polite">Building the graph in your browser…</p>
   <p id="record-note" class="status" role="status" aria-live="polite" hidden></p>
-  <p class="judge-row"><button type="button" id="judge-open" class="quiet small" hidden>Sign in (by invitation)</button></p>
   <p id="live-banner" class="live-banner" role="status" aria-live="polite" hidden></p>
-  <dialog id="judge-dialog" aria-labelledby="judge-title">
-    <form id="judge-form" method="dialog" autocomplete="off">
-      <h2 id="judge-title">Sign in for live races</h2>
-      <p class="note">Live races on the hosted runner are by invitation: enter the access code you were given.
-        Without one, a live race runs on your own machine with your own API key
-        (<a href="https://github.com/Loothore907/gladiator-ledger#race-two-models-live-with-your-own-api-key" target="_blank" rel="noopener">two commands, in the README</a>).</p>
-      <label for="judge-code">Access code</label>
-      <input id="judge-code" type="password" autocomplete="off" spellcheck="false" required>
-      <p id="judge-note" class="note" role="status" aria-live="polite"></p>
+  <!-- Live races are paid with the visitor's own API keys (owner, 2026-11-28). Any number of the four, at least one
+       to race. Kept in this tab's session storage only: a reload keeps them, closing the tab forgets them. -->
+  <section id="keys" class="keys" aria-labelledby="keys-title" hidden>
+    <div class="keys-head">
+      <h2 id="keys-title">Race live with your own API keys</h2>
+      <button type="button" id="keys-open" aria-expanded="false" aria-controls="keys-form">Add your API keys</button>
+    </div>
+    <p id="keys-summary" class="keys-summary" role="status" aria-live="polite"></p>
+    <form id="keys-form" autocomplete="off" hidden>
+      <p class="note">Add a key for any of the providers you want to race: one is enough, for two of its models. Each
+        model is paid with its own provider's key. A key goes to the race runner (<span id="keys-host">the hosted runner</span>) only
+        inside a race you start, and the runner uses it for that race and drops it: it does not store or log it, and
+        it is not in the record. This page keeps your keys in this tab only: a reload keeps them, and closing the
+        tab or the browser forgets them. If you can, use keys with a small spending limit. Rather not paste a key
+        into a web page? A race runs on your own machine too:
+        <a href="https://github.com/Loothore907/gladiator-ledger#race-two-models-live-with-your-own-api-key">two commands, in the README</a>.</p>
+      <div class="keys-grid">
+        <label for="key-anthropic">Anthropic <code>ANTHROPIC_API_KEY</code>
+          <input id="key-anthropic" type="password" autocomplete="off" spellcheck="false"></label>
+        <label for="key-openai">OpenAI <code>OPENAI_API_KEY</code>
+          <input id="key-openai" type="password" autocomplete="off" spellcheck="false"></label>
+        <label for="key-google">Google Gemini <code>GEMINI_API_KEY</code>
+          <input id="key-google" type="password" autocomplete="off" spellcheck="false"></label>
+        <label for="key-openrouter">OpenRouter <code>OPENROUTER_API_KEY</code>
+          <input id="key-openrouter" type="password" autocomplete="off" spellcheck="false"></label>
+      </div>
+      <p id="keys-note" class="note" role="status" aria-live="polite"></p>
       <div class="actions">
-        <button type="submit" id="judge-go">Sign in</button>
-        <button type="button" id="judge-cancel" class="quiet">Cancel</button>
+        <button type="submit" id="keys-save">Use these keys</button>
+        <button type="button" id="keys-cancel" class="quiet">Close</button>
       </div>
     </form>
-  </dialog>
+    <p class="keys-forget-row"><button type="button" id="keys-forget" class="quiet small" hidden>Forget my keys</button></p>
+  </section>
 </header>
 
 <main>
@@ -63,6 +91,7 @@
   <section id="step-models" class="step" aria-labelledby="h-models" hidden>
     <h2 id="h-models"><span class="num">2</span> Pick two models</h2>
     <p id="models-intro" class="note"></p>
+    <label class="check" id="all-models-row" hidden><input type="checkbox" id="all-models"> Also show models you have no key for (their record only: they cannot race live)</label>
     <fieldset id="first-model" class="pick">
       <legend>First model</legend>
       <div id="first-list" class="options"></div>
@@ -99,8 +128,12 @@
     your own API key (two commands, in the README).</p>
   <p>Published scores are used only to suggest a fair opponent, never to rank or recommend. They come from Epoch AI,
     “Capabilities &amp; benchmarking” (the Epoch Capabilities Index), epoch.ai/benchmarks, licensed CC BY 4.0.</p>
-  <p><a href="https://gladiatorbench.com/">Gladiator: the engine behind these matches</a> ·
-    <a href="https://github.com/Loothore907/gladiator-ledger">Gladiator Ledger on GitHub</a></p>
+  <nav class="foot-nav" aria-label="Gladiator Bench, again">
+    <a href="https://gladiatorbench.com/">Gladiator Bench home</a>
+    <a href="https://ledger.gladiatorbench.com/" aria-current="page">Gladiator Ledger</a>
+    <a href="https://github.com/Loothore907/gladiator-core">The engine on GitHub</a>
+    <a href="https://github.com/Loothore907/gladiator-ledger">Ledger on GitHub</a>
+  </nav>
 </footer>
 
 <noscript><p class="foot">This page needs JavaScript: it builds a small graph database in your browser.</p></noscript>

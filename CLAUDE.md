@@ -33,17 +33,20 @@ get green. Ask first before merging a PR Claude did not open, or changing repo s
   never worded as a wrong result (`notJudged` in `site/app.js`, from `EXCLUDED` in
   `ledger/bridges/gladiator.py`). **The hosted page takes a pasted key too (owner, 2026-11-27; switched on
   2026-11-28):** the manager's answer says judges supply their own keys, not that they clone anything, and most
-  will only open the demo link. A visitor presses "Race them here with my own API key", pastes the key of each
-  model's provider, and races for as long as the tab is open. The page keeps the key in the tab's memory only
-  (never in storage, the address, the page or a report; a reload forgets it) and sends it with each race; the
-  runner uses it for that race and stores it nowhere. It is open to anyone, one scenario at a time, and these
-  races join the public record like any other. The page offers it only where the runner takes keys
-  (`"own_keys": true` in `site/data/live.json`; take it out and the button is gone) and contacts no runner
-  until the button is pressed. Accounts, with a person's keys saved once, are the plan for after the hackathon;
-  this is the session-long version, not a replacement. The hosted runner's own budgets are by invitation (signed in once: the
-  page's "Sign in (by invitation)" button and an access code, or an invitation link that carries it; owner,
-  2026-11-24: nobody should have to build an address by hand. No code per run, and no run button for anyone
-  else), and the public page says where a live race can be run instead. A live result is labelled live
+  will only open the demo link. **The keys go in a key box at the top of the page (owner, 2026-11-28):** four
+  fields (Anthropic, OpenAI, Google Gemini, OpenRouter, each named with its `.env` variable), any number filled,
+  at least one to race; with keys in, step 2 lists only the models of those providers (a box shows the rest, as
+  record only) and the live panel names any key a pair still needs. The page keeps the keys in the tab's session
+  storage only: a reload keeps them, closing the tab or the browser forgets them, "Forget my keys" clears them
+  (never in local storage, the address, the page or a report). It sends the key of each provider a race needs
+  with that race; the runner uses it for that race and stores it nowhere. It is open to anyone, one scenario at a
+  time, and these races join the public record like any other. The page offers it only where the runner takes
+  keys (`"own_keys": true` in `site/data/live.json`; take it out and the box is gone) and contacts no runner
+  until keys are added. Accounts, with a person's keys saved once, are the plan for after the hackathon;
+  this is the session-long version, not a replacement. **The page has no sign-in button or code box (owner,
+  2026-11-28: bring-your-own-key is the pattern).** The hosted runner's own budgets are spent only through an
+  invitation link (`?invite=...`, exchanged once for a session; owner, 2026-11-24: nobody should have to build
+  an address by hand), for the owner's own testing, and the public page says where a live race can be run. A live result is labelled live
   and shown beside the record at once. **Live races are real evidence (owner, 2026-11-25: a report that never
   moves however many races are run is a static report):** they are sealed by the same engine on the same locked
   tests, so they join the record through `ledger import --runner <address>` (each with its answer key, where

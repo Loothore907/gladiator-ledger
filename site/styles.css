@@ -138,14 +138,7 @@ select.own-level.serious { border-color: var(--warn); background: var(--warn-sof
 table.own { border-collapse: collapse; margin: 16px 0; width: 100%; max-width: 640px; }
 table.own caption { text-align: left; font-weight: 600; margin-bottom: 6px; }
 table.own th, table.own td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); }
-.judge-row { margin: 8px 0 0; }
 .live-banner button { margin-left: 8px; }
-#judge-dialog { border: 1px solid var(--line); border-radius: 14px; padding: 22px 24px; max-width: min(92vw, 420px); background: var(--surface); color: var(--ink); }
-#judge-dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
-#judge-dialog h2 { margin: 0 0 8px; font-size: 20px; }
-#judge-dialog label { display: block; margin: 12px 0 6px; font-weight: 600; }
-#judge-dialog input { font: inherit; width: 100%; box-sizing: border-box; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
-#judge-dialog .actions { margin-top: 14px; }
 .status.error { color: var(--warn); }
 
 .step { margin-top: 40px; }
@@ -536,11 +529,18 @@ button.gdot:hover, button.gdot:focus-visible { outline: 2px solid var(--ink); ou
 .top, .foot { max-width: none; padding-inline: max(16px, calc((100% - 728px) / 2)); }
 .top { padding-top: 34px; padding-bottom: 30px; background: linear-gradient(180deg, var(--arena2), var(--arena) 70%); color: var(--arena-ink); }
 .top a:focus-visible, .top button:focus-visible, .foot a:focus-visible { outline-color: var(--arena-focus); }
+/* The site's top bar, the same on every Gladiator Bench address (gladiator-core design/DESIGN.md, "Site
+   navigation"): the brand goes home, then Home, Ledger and the source, the page that is open marked as such. */
+.site-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; min-height: 48px; margin: -14px 0 22px; }
 .brand {
-  display: flex; align-items: center; gap: 10px; margin: 0 0 18px; color: var(--arena-ink);
-  font: 800 19px var(--display); font-stretch: 118%; letter-spacing: 0; text-transform: none;
+  display: flex; align-items: center; gap: 10px; margin: 0; color: var(--arena-ink); text-decoration: none;
+  font: 800 21px var(--display); font-stretch: 118%; letter-spacing: 0; text-transform: none;
 }
-.brand .mark { flex: none; width: 28px; height: 28px; }
+.brand .mark { flex: none; width: 30px; height: 30px; }
+.navlinks { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-left: auto; font-size: 15px; font-weight: 500; }
+.navlinks a { color: var(--arena-ink); text-decoration: none; opacity: 0.85; }
+.navlinks a:hover, .navlinks a[aria-current="page"] { opacity: 1; text-decoration: underline; text-underline-offset: 4px; }
+.eyebrow { margin: 0 0 8px; color: var(--sand); font-size: 14px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 h1, h2, h3, .headline, legend, .fighter .name, .pair-graph-title, .live-pair { font-family: var(--display); font-stretch: 112%; }
 h1 { font-size: clamp(30px, 5.2vw, 44px); font-weight: 850; line-height: 1.08; letter-spacing: -0.02em; }
 h1 em { text-decoration-color: var(--b); }
@@ -549,8 +549,6 @@ h3, legend, .headline, .fighter .name { font-weight: 750; }
 .top .lede { color: var(--arena-muted); }
 .top .status { color: var(--arena-faint); }
 .top .status.error { color: var(--sand); }
-.top .judge-row button.quiet { border-color: rgba(255, 255, 255, 0.45); color: var(--arena-ink); }
-.top .judge-row button.quiet:hover { background: rgba(255, 255, 255, 0.12); }
 .top .live-banner { border-color: var(--sand); background: var(--sand); color: var(--sand-ink); }
 .top .live-banner.refused { border-color: var(--warn); background: var(--warn-soft); color: var(--ink); }
 .top .live-banner button { background: var(--arena); border-color: var(--arena); color: #fff; }
@@ -569,3 +567,32 @@ button:not(.quiet):not(.card):hover:enabled { filter: brightness(1.12); }
 
 .foot { margin-top: 64px; padding-top: 28px; padding-bottom: 36px; border-top: 0; background: var(--arena2); color: #b9cccb; }
 .foot a { color: var(--arena-ink); }
+
+/* The key box at the top: the visitor's own API keys for live races, in the arena band. */
+.keys { margin: 18px 0 0; padding: 16px 18px; border-radius: 14px; background: rgba(255, 255, 255, 0.08); }
+.keys-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.keys h2 { margin: 0; font-size: 20px; color: var(--arena-ink); }
+.keys-summary { margin: 8px 0 0; color: var(--arena-muted); font-size: 15px; }
+.keys button:not(.quiet) { background: var(--sand); border-color: var(--sand); color: var(--sand-ink); }
+.keys button.quiet { border-color: rgba(255, 255, 255, 0.45); color: var(--arena-ink); }
+.keys button.quiet:hover { background: rgba(255, 255, 255, 0.12); }
+.keys form .note { margin: 12px 0; color: var(--arena-muted); font-size: 14px; }
+.keys form .note a { color: var(--sand); }
+.keys-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+.keys-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 600; color: var(--arena-ink); }
+.keys-grid code { font: 500 12px var(--mono); color: var(--arena-faint); }
+.keys-grid input {
+  font: inherit; font-weight: 400; padding: 9px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(0, 0, 0, 0.25); color: #fff; min-width: 0;
+}
+.keys .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.keys #keys-note:empty { display: none; }
+.keys-forget-row { margin: 8px 0 0; }
+.keys-forget-row:has(button[hidden]) { display: none; }
+#all-models-row { margin: 0 0 10px; }
+#all-models-row[hidden] { display: none; } /* .check sets a display, which would win over the attribute */
+.foot-nav { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 12px; }
+@media (max-width: 600px) {
+  .navlinks { display: none; }
+  .keys-grid { grid-template-columns: 1fr; }
+}
