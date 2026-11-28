@@ -488,10 +488,15 @@ const liveTag = (model) => (liveModels && liveModels.has(model) ? ' · can race 
 // First model: every model with judged pairs on this flow, most evidence first, as compact cards.
 // Every model that can be chosen: the ones with a record on this flow, and any model the platform can run that has
 // none yet. A record is information about a model, never a condition for choosing it.
+// With the visitor's own keys in (the key box at the top), the lists hold the models of those providers only
+// (owner, 2026-11-28), unless the visitor ticks "show the rest" in step 2: those are then there as record only.
+// A model already chosen stays, so a choice never vanishes from under the visitor.
 function availableModels() {
   const known = new Set(state.models.map((m) => m.model));
   const fresh = liveModels ? [...liveModels].filter((m) => !known.has(m)).map((model) => ({ model, pairs: 0 })) : [];
-  return [...state.models, ...fresh];
+  const all = [...state.models, ...fresh];
+  const narrowed = keyMode && !$('all-models').checked;
+  return narrowed ? all.filter((m) => hasKey(m.model) || m.model === state.a || m.model === state.b) : all;
 }
 // A model on a runner's list may never have raced here at all. That is said: nothing is known of it yet, which
 // is different from a model with a record on other workflows and none on this one. `raced` is every model with
@@ -521,6 +526,11 @@ function conditionsFor(options, v) {
 function drawFirst() {
   const models = availableModels().sort((x, y) => y.pairs - x.pairs || (x.model < y.model ? -1 : 1));
   $('first-list').className = 'options compact';
+  if (!models.length && keyMode) {
+    // every model here is from a provider the visitor gave no key for: say so, and how to read their record anyway
+    $('first-list').replaceChildren(el('p', { class: 'note', id: 'no-keyed-models' }, 'No model on this workflow is from a provider you added a key for. Tick “Also show models you have no key for” above to read their record, or add another key at the top of the page.'));
+    return;
+  }
   $('first-list').replaceChildren(
     ...models.map((m) =>
       option('first', m.model, m.model === state.a, false, recordWords(m.pairs, m.model) + liveTag(m.model), () => chooseFirst(m.model), true),
@@ -1741,15 +1751,48 @@ async function drawWorldGraph(v, ring = null, justRan = false) {
 // Where a runner is, if there is one: ?runner=<address> for a runner on your own machine, else the address the
 // page was published with (site/data/live.json). No runner means no live races, and the page says so.
 let runnerPromise;
-let wantsRunner = false; // set when the visitor asks to sign in from the page
-let hostedRunner = false; // a runner is named for this page (published with it, or in its address): the sign-in button is for it
-// A race the visitor pays for with their own API key, on a runner that takes one (`own_keys` in its /options, and
-// in data/live.json so the page can offer it without contacting the runner first). The keys typed in are kept
-// here and nowhere else: not in storage, not in the address, gone when the tab is closed or reloaded. They leave
-// the tab only inside the request that starts a race.
+let wantsRunner = false; // set when the visitor asks for live races from the page (their own keys, or an invitation link)
+let hostedRunner = false; // a runner is named for this page (published with it, or in its address)
+// A race the visitor pays for with their own API keys, on a runner that takes them (`own_keys` in its /options, and
+// in data/live.json so the page can offer it without contacting the runner first). The keys are typed once, in the
+// key box at the top of the page (owner, 2026-11-28: four fields, any number filled, at least one to race), and
+// kept in this tab's session storage only: a reload keeps them, closing the tab or the browser forgets them, and
+// "Forget my keys" clears them at once. They are never in local storage, the address, the page or a report, and
+// they leave the tab only inside the request that starts a race, which carries the key of each provider it needs.
+// With keys in, step 2 lists the models of those providers only (a box there shows the rest, as record only).
 let keyMode = false;
 const myKeys = new Map(); // provider -> key
 const OWN_KEY_README = 'https://github.com/Loothore907/gladiator-ledger#race-two-models-live-with-your-own-api-key';
+// The four providers a key can be given for, in the order of the key box, with the name the provider's own
+// variable has in a runner's .env (the box says it, so the same key is recognised in both places).
+const KEY_PROVIDERS = [
+  ['anthropic', 'Anthropic', 'ANTHROPIC_API_KEY'],
+  ['openai', 'OpenAI', 'OPENAI_API_KEY'],
+  ['google', 'Google Gemini', 'GEMINI_API_KEY'],
+  ['openrouter', 'OpenRouter', 'OPENROUTER_API_KEY'],
+];
+const KEYS_STORE = 'ledger-own-keys';
+const keyStore = {
+  get() {
+    try {
+      const kept = JSON.parse(sessionStorage.getItem(KEYS_STORE) || '{}');
+      return Object.fromEntries(KEY_PROVIDERS.map(([id]) => [id, typeof kept[id] === 'string' ? kept[id].trim() : '']).filter(([, key]) => key));
+    } catch {
+      return {}; // storage is blocked or holds something else: no keys
+    }
+  },
+  set(keys) {
+    try {
+      if (Object.keys(keys).length) sessionStorage.setItem(KEYS_STORE, JSON.stringify(keys));
+      else sessionStorage.removeItem(KEYS_STORE);
+    } catch {
+      /* nothing to keep them in: they last until a reload */
+    }
+  },
+};
+const providerOf = (model) => model.split(':')[0];
+const hasKey = (model) => Boolean(myKeys.get(providerOf(model)));
+let keysOffered = false; // the page offers the key box (published with a runner that takes visitors' keys)
 const askedRunner = new URLSearchParams(location.search).get('runner');
 let basePromise;
 function runnerAddress() {
@@ -1973,8 +2016,8 @@ function smallPrint() {
           liveRecord.address ? ' Matches newer than the page are fetched from Ledger’s live record, a plain read of public records, and join the same graph in this tab.' : ''
         } ${
           keyMode
-            ? 'A live race you start here with your own API key is different: it is sent, with that key, to a Gladiator runner, which calls the real models and spends real money from your key, up to the cap shown beside the button. What goes to the runner is the task, the two models, the settings and the key; the runner uses the key for that one race and does not store it.'
-            : `This view cannot start a match. A live race calls paid model APIs, so it runs on a separate Gladiator runner: on your own machine with your own API key (two commands, in the README)${hostedRunner ? ', or on the hosted runner by invitation (Sign in, at the top)' : ''}.`
+            ? 'A live race you start here with your own API keys is different: it is sent, with the key of each provider it needs, to a Gladiator runner, which calls the real models and spends real money from your keys, up to the cap shown beside the button. What goes to the runner is the task, the two models, the settings and those keys; the runner uses them for that one race and does not store them. This page keeps your keys in this tab only, until you close it or press “Forget my keys”.'
+            : `This view cannot start a match. A live race calls paid model APIs, so it runs on a separate Gladiator runner with your own API key: ${keysOffered ? 'here, with the keys you add at the top of the page, or ' : ''}on your own machine (two commands, in the README).`
         }`;
 }
 
@@ -1987,7 +2030,6 @@ async function announceLive() {
     if (signedIn && runner.options.needs_code) banner.append(el('button', { type: 'button', id: 'judge-out', class: 'quiet small', onclick: signOut }, 'Sign out'));
     banner.classList.toggle('refused', refused);
     banner.hidden = false;
-    $('judge-open').hidden = signedIn;
   };
   if (!runner.options) {
     show(`Live races: the race runner at ${runner.base} is not answering right now. Recorded races still play. Reload the page to try again.`, true);
@@ -2010,83 +2052,129 @@ async function announceLive() {
     show('This invitation link was not accepted by the race runner, so you are seeing the public page. Check that the link is complete and exactly as it was given to you. Recorded races still play.', true);
   } else if (signInOutcome === 'unreachable') {
     show('Live races: the race runner could not be reached to sign you in. Recorded races still play. Reload the page to try again.', true);
+  } else if (keyMode) {
+    await keyedModels(runner);
   }
 }
 
-// Back to the public page: forget the session and stop contacting the runner.
+// Back to the public page: forget the session and stop contacting the runner (unless the visitor's own keys are in).
 function signOut() {
   stored.set(null);
   sessionPromise = null;
   runnerPromise = null;
-  wantsRunner = false;
+  wantsRunner = keyMode;
   signInOutcome = 'none';
   smallPrint();
   liveModels = null;
   if (state.task) drawFirst();
   if (state.a) drawSecond();
   $('live-banner').hidden = true;
-  $('judge-open').hidden = false;
   if (!$('step-verdict').hidden) showVerdict();
 }
 
-// Five characters of a code's SHA-256: enough to tell two codes apart, far too little to find one.
-async function fingerprint(text) {
-  try {
-    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-    return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 5);
-  } catch {
-    return 'not available';
-  }
-}
-
-// The sign-in box: a button on the public page opens it, and the code typed there signs this browser in.
-// Nothing is sent to the runner until a code is submitted.
+// The hosted runner's own budgets are for an invitation link only (?invite=..., exchanged once for a session):
+// the public page has no sign-in button or code box (owner, 2026-11-28: bring-your-own-key is the pattern, and
+// the hackathon's organisers asked for no shared access code). What is left here is to note that a runner is
+// named for this page.
 async function setUpSignIn() {
-  const open = $('judge-open');
-  const dialog = $('judge-dialog');
-  const note = $('judge-note');
-  if (!(await runnerAddress())) return; // no runner is published: nothing to sign in to
+  if (!(await runnerAddress())) return; // no runner is published: nothing to race on
   hostedRunner = true;
   smallPrint();
-  open.hidden = Boolean(stored.get()) || new URLSearchParams(location.search).has('invite');
-  open.addEventListener('click', () => {
-    note.textContent = '';
-    $('judge-code').value = '';
-    dialog.showModal();
-    $('judge-code').focus();
+}
+
+// ---- the key box at the top of the page: the visitor's own API keys, for live races ------------------------------
+
+// The models the runner offers for a race with the visitor's keys, narrowed to the providers they gave a key for.
+// The cards in step 2 say "can race live" on those, and list only those unless the visitor asks for the rest.
+async function keyedModels(runner = null) {
+  runner ||= await findRunner();
+  const offer = runner && runner.options && runner.options.own_keys;
+  liveModels = keyMode && offer ? new Set(offer.models.filter(hasKey)) : signInOutcome === 'signed' ? liveModels : null;
+  await loadRaced();
+  if (state.task) drawFirst();
+  if (state.a) drawSecond();
+}
+
+// What the box says once keys are in: whose keys, and what they let the visitor race.
+function keysSummary() {
+  const names = KEY_PROVIDERS.filter(([id]) => myKeys.get(id)).map(([, name]) => name);
+  return names.length
+    ? `Your keys are in for this tab: ${names.join(', ')}. Step 2 lists the models ${names.length === 1 ? 'of that provider' : 'of those providers'}, and a pair of them can race live in step 3.`
+    : 'Live races are paid with your own API keys. Add a key for any of the four providers below; one is enough to race two of its models.';
+}
+
+// Keys in, or out: everything that depends on them is drawn again.
+async function keysChanged() {
+  keyMode = myKeys.size > 0;
+  wantsRunner = keyMode || signInOutcome === 'signed' || Boolean(stored.get());
+  runnerPromise = null; // look the runner up again: contacted now that the visitor asked, not before
+  sessionPromise = null;
+  smallPrint();
+  $('keys-summary').textContent = keysSummary();
+  $('keys-open').textContent = keyMode ? 'Change keys' : 'Add your API keys';
+  $('keys-forget').hidden = !keyMode;
+  $('all-models-row').hidden = !keyMode;
+  await keyedModels();
+  if (!$('step-verdict').hidden && shown.v) drawLive(shown.v);
+}
+
+// Opens the key box (from the top of the page, or from step 3) with the keys already in, ready to type.
+function openKeys(focus = true) {
+  const form = $('keys-form');
+  for (const [id] of KEY_PROVIDERS) $(`key-${id}`).value = myKeys.get(id) || '';
+  $('keys-note').textContent = '';
+  form.hidden = false;
+  $('keys-open').setAttribute('aria-expanded', 'true');
+  if (focus) {
+    $('keys').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const first = KEY_PROVIDERS.find(([id]) => !myKeys.get(id)) || KEY_PROVIDERS[0];
+    $(`key-${first[0]}`).focus({ preventScroll: true });
+  }
+}
+function closeKeys() {
+  $('keys-form').hidden = true;
+  $('keys-open').setAttribute('aria-expanded', 'false');
+  for (const [id] of KEY_PROVIDERS) $(`key-${id}`).value = ''; // nothing typed stays in a field once the box is shut
+}
+
+// The box is offered where the page was published with a runner that takes visitors' keys (`own_keys` in
+// data/live.json), and not on a page pointed at a runner of the visitor's own (that one pays with the key it
+// holds). Keys kept from earlier in this tab are put back, so a reload does not ask for them again.
+async function setUpKeys() {
+  const base = await runnerAddress();
+  keysOffered = Boolean((await published()).own_keys) && !askedRunner && Boolean(base);
+  if (!keysOffered) return;
+  $('keys').hidden = false;
+  $('keys-host').textContent = new URL(base).host;
+  $('keys-open').addEventListener('click', () => ($('keys-form').hidden ? openKeys() : closeKeys()));
+  $('keys-cancel').addEventListener('click', closeKeys);
+  $('keys-forget').addEventListener('click', async () => {
+    myKeys.clear();
+    keyStore.set({});
+    closeKeys();
+    await keysChanged();
+    $('keys-summary').textContent = `Your keys are forgotten: they are gone from this tab. ${keysSummary()}`;
   });
-  $('judge-cancel').addEventListener('click', () => dialog.close());
-  $('judge-form').addEventListener('submit', async (event) => {
+  $('keys-form').addEventListener('submit', async (event) => {
     event.preventDefault();
-    const code = $('judge-code').value.trim();
-    if (!code) return;
-    $('judge-go').disabled = true;
-    note.textContent = 'Checking the code…';
-    try {
-      wantsRunner = true;
-      runnerPromise = null; // look the runner up again, this time contacting it
-      const runner = await findRunner();
-      if (!runner || !runner.options) {
-        note.textContent = 'The race runner is not answering right now. Try again in a moment.';
-        return;
-      }
-      const session = await signIn(runner, true, code);
-      if (!session) {
-        if (signInOutcome === 'unreachable') note.textContent = 'The race runner could not be reached. Try again in a moment.';
-        else {
-          // say what was received, without repeating it: its length, and five characters of its hash, which the
-          // person who issued the codes can compare with the ones on file
-          note.textContent = `That code was not accepted. You entered ${plural(code.length, 'character')} (fingerprint ${await fingerprint(code)}). A code is one unbroken run of letters, digits, - and _, with nothing before or after it.`;
-        }
-        return;
-      }
-      dialog.close();
-      await announceLive();
-      if (!$('step-verdict').hidden) showVerdict(); // a result is already on screen: give it its live panel
-    } finally {
-      $('judge-go').disabled = false;
+    const typed = Object.fromEntries(KEY_PROVIDERS.map(([id]) => [id, $(`key-${id}`).value.trim()]).filter(([, key]) => key));
+    if (!Object.keys(typed).length) {
+      $('keys-note').textContent = 'Add at least one key to race. Any of the four will do: two models of that provider can then race.';
+      $(`key-${KEY_PROVIDERS[0][0]}`).focus();
+      return;
     }
+    myKeys.clear();
+    for (const [id, key] of Object.entries(typed)) myKeys.set(id, key);
+    keyStore.set(typed);
+    closeKeys();
+    await keysChanged();
   });
+  $('all-models').addEventListener('change', () => {
+    if (state.task) drawFirst();
+    if (state.a) drawSecond();
+  });
+  for (const [id, key] of Object.entries(keyStore.get())) myKeys.set(id, key);
+  await keysChanged();
 }
 
 const providerName = (id) => ({ openrouter: 'OpenRouter', anthropic: 'Anthropic', openai: 'OpenAI', google: 'Google' })[id] || id;
@@ -2099,45 +2187,29 @@ async function drawLive(v) {
   if ($('live') !== box) return; // the verdict was redrawn while we looked
   const title = el('h4', null, 'Race them live on a fresh scenario');
   // No race can be started from this page as it stands: say where one can. A live race calls paid model APIs, so
-  // it runs with the visitor's own key on their own machine; the hosted runner, where one is published, is by
-  // invitation.
+  // it is paid with the visitor's own key: here, where the runner takes one (the key box at the top), or on their
+  // own machine.
   const closed = (canKey = false) =>
     el(
       'p',
       { class: 'note', id: 'live-soon' },
       canKey
-        ? 'A live race calls paid model APIs, so it is paid for with your own API key. Here, the hosted runner plays it with a key you paste in (the button below). Or on your own machine, where the key never leaves it: two commands, in the README under '
+        ? 'A live race calls paid model APIs, so it is paid for with your own API key. Here, the hosted runner plays it with the keys you add in the key box at the top of the page (the button below opens it). Or on your own machine, where the key never leaves it: two commands, in the README under '
         : 'A live race calls paid model APIs, so it runs on your own machine with your own API key: two commands, in the README under ',
       el('a', { href: OWN_KEY_README, target: '_blank', rel: 'noopener' }, '“Race two models live, with your own API key”'),
-      `. ${hostedRunner ? (canKey ? 'Races on the runner’s own budget are by invitation (Sign in, at the top of the page). ' : 'The hosted runner behind this page is by invitation (Sign in, at the top of the page). ') : ''}Every scenario above is a real recorded race you can replay.`,
+      '. Every scenario above is a real recorded race you can replay.',
     );
-  // Where the runner takes a visitor's own key, that is offered beside it: one button, and nothing is sent
-  // anywhere until it is pressed.
+  // Where the runner takes a visitor's own key, that is offered beside it: one button, which opens the key box at
+  // the top of the page. Nothing is sent anywhere until keys are added there.
   const ownKeyOffer = () =>
     el(
       'p',
       { class: 'note', id: 'live-own-key' },
-      el(
-        'button',
-        {
-          type: 'button',
-          id: 'live-own-key-go',
-          class: 'small',
-          onclick: () => {
-            keyMode = true;
-            wantsRunner = true;
-            runnerPromise = null; // look the runner up again, this time contacting it
-            smallPrint();
-            drawLive(v);
-          },
-        },
-        'Race them here with my own API key',
-      ),
-      ' Your key pays, for that one race, and it is not stored. What happens to it is said in full before you paste it.',
+      el('button', { type: 'button', id: 'live-own-key-go', class: 'small', onclick: () => openKeys() }, 'Add my own API keys'),
+      ' Your keys pay, race by race, and they stay in this tab. What happens to them is said in full beside the fields.',
     );
   if (!runner) {
-    const canKey = Boolean((await published()).own_keys) && !askedRunner;
-    box.replaceChildren(title, closed(canKey), canKey ? ownKeyOffer() : null);
+    box.replaceChildren(title, closed(keysOffered), keysOffered ? ownKeyOffer() : null);
     return;
   }
   if (!runner.options) {
@@ -2149,17 +2221,18 @@ async function drawLive(v) {
   const ownOffer = runner.options.own_keys || null; // what the runner offers for a race with the visitor's key
   const byKey = !session && keyMode && Boolean(ownOffer);
   if (!session && !byKey) {
-    // not signed in: nothing to type here, and one button where the runner takes a visitor's own key
-    box.replaceChildren(title, closed(Boolean(ownOffer)), ownOffer ? ownKeyOffer() : null);
+    // no keys in and no invitation: nothing to type here, and one button where the runner takes a visitor's own key
+    box.replaceChildren(title, closed(Boolean(ownOffer) && keysOffered), ownOffer && keysOffered ? ownKeyOffer() : null);
     return;
   }
   if (byKey) session = { token: null, races_left: null };
   const task = spec_task(v.task);
   const offered = runner.options.tasks.find((t) => t.id === task);
   const models = byKey ? ownOffer.models : runner.options.models;
-  if (byKey && !(liveModels && models.length === liveModels.size && models.every((m) => liveModels.has(m)))) {
-    // the cards in step 2 can now say which models a key can race
-    liveModels = new Set(models);
+  const keyed = byKey ? models.filter(hasKey) : models;
+  if (byKey && !(liveModels && keyed.length === liveModels.size && keyed.every((m) => liveModels.has(m)))) {
+    // the cards in step 2 can now say which models the visitor's keys can race
+    liveModels = new Set(keyed);
     await loadRaced();
     if (state.task) drawFirst();
     if (state.a) drawSecond();
@@ -2184,8 +2257,24 @@ async function drawLive(v) {
         { class: 'note', id: 'live-absent' },
         `${missing.map(shortName).join(' and ')} ${missing.length === 1 ? 'is' : 'are'} not on the ${byKey ? 'list this runner offers for a race with your own key' : 'live list'}, so this pair cannot be raced live. `,
         'To race live, pick two models marked "can race live" in step 2: ',
-        models.map(shortName).join(', '),
+        (byKey && keyed.length ? keyed : models).map(shortName).join(', '),
         '.',
+      ),
+    );
+    return;
+  }
+  // With the visitor's own keys: each model is paid with its own provider's key, so a pair needs a key for each of
+  // its providers. One not in yet is named, with the button that opens the key box.
+  const lacking = byKey ? [...new Set([a, b].map(providerOf))].filter((name) => !myKeys.get(name)) : [];
+  if (lacking.length) {
+    box.replaceChildren(
+      title,
+      el(
+        'p',
+        { class: 'note', id: 'live-needs-key' },
+        `This pair needs your ${lacking.map(providerName).join(' and ')} API key${lacking.length === 1 ? '' : 's'} too: each model is paid with its own provider's key. `,
+        el('button', { type: 'button', id: 'live-add-key', class: 'small', onclick: () => openKeys() }, `Add the ${lacking.map(providerName).join(' and ')} key${lacking.length === 1 ? '' : 's'}`),
+        keyed.length >= 2 ? ` Or pick two models marked "can race live" in step 2: ${keyed.map(shortName).join(', ')}.` : '',
       ),
     );
     return;
@@ -2215,17 +2304,9 @@ async function drawLive(v) {
     el('option', { value: 'b' }, `${shortName(v.b)} on both lanes: how steady is it?`),
   );
   const batchBox = el('div', { id: 'live-batch' });
-  // With the visitor's own key: one field for each provider the two models need, and what happens to the key.
-  const needed = byKey ? [...new Set([a, b].map((m) => m.split(':')[0]))] : [];
-  const keyFields = needed.map((name) => {
-    const field = el('input', { type: 'password', id: `live-key-${name}`, class: 'live-key', autocomplete: 'off', spellcheck: 'false', 'aria-label': `Your ${providerName(name)} API key` });
-    field.value = myKeys.get(name) || '';
-    field.addEventListener('input', () => {
-      myKeys.set(name, field.value.trim());
-      ready();
-    });
-    return el('label', { class: 'pick' }, el('span', null, `Your ${providerName(name)} API key`), field);
-  });
+  // With the visitor's own keys: the providers the two models need, whose keys (from the key box at the top) go
+  // with the race, and what happens to them.
+  const needed = byKey ? [...new Set([a, b].map(providerOf))] : [];
   const keyBox = byKey
     ? el(
         'div',
@@ -2233,12 +2314,12 @@ async function drawLive(v) {
         el(
           'p',
           { class: 'note' },
-          el('strong', null, 'Your own API key pays for this race.'),
-          ` It goes to the race runner (${new URL(runner.base).host}) with the race and nowhere else. The runner checks it with ${needed.map(providerName).join(' and ')}, uses it for this one race and drops it: it does not store or log it, and it is not in the record. This page keeps it in this tab only, until you close or reload it. If you can, use a key with a small spending limit, and delete it afterwards. Rather not paste a key into a web page? The same race runs on your own machine: `,
+          el('strong', null, `Your own ${needed.map(providerName).join(' and ')} API key${needed.length === 1 ? '' : 's'} pay${needed.length === 1 ? 's' : ''} for this race.`),
+          ` ${needed.length === 1 ? 'It goes' : 'They go'} to the race runner (${new URL(runner.base).host}) with the race and nowhere else. The runner checks ${needed.length === 1 ? 'it' : 'each'} with ${needed.map(providerName).join(' and ')}, uses ${needed.length === 1 ? 'it' : 'them'} for this one race and drops ${needed.length === 1 ? 'it' : 'them'}: it does not store or log them, and they are not in the record. This page keeps your keys in this tab only, until you close it or press “Forget my keys”. If you can, use keys with a small spending limit, and delete them afterwards. Rather not paste a key into a web page? The same race runs on your own machine: `,
           el('a', { href: OWN_KEY_README, target: '_blank', rel: 'noopener' }, 'two commands, in the README'),
-          '.',
+          '. ',
+          el('button', { type: 'button', id: 'live-edit-keys', class: 'quiet small', onclick: () => openKeys() }, 'Change keys'),
         ),
-        keyFields,
       )
     : null;
   // What the record already says about each of the two on this task, whoever they played: how often it passed and
@@ -3920,6 +4001,7 @@ async function start() {
     status.classList.add('error');
     return;
   }
+  await setUpKeys(); // keys kept from earlier in this tab first, so the first look at the runner knows of them
   announceLive();
   setUpSignIn();
   // The live record, if one is published: records newer than this page join the graph. One that answers at once

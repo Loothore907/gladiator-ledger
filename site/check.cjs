@@ -871,11 +871,17 @@ async function main() {
           const headings = fs.readFileSync(path.join(path.dirname(ROOT), 'README.md'), 'utf8').split('\n').filter((line) => /^#+ /.test(line)).map((line) => line.replace(/^#+ /, '').toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/ /g, '-'));
           if (!headings.includes(heading)) problems.push(`the page links to a README heading that is not there: #${heading}`);
         }
-        // either way a runner is named for this page (in its address, or the one it was published with), and
-        // that one is by invitation: the sign-in button is there, and the note says what it is for
-        if (!closed.includes('by invitation')) problems.push(`${who}, the page does not say the hosted runner is by invitation`);
-        if (!(await live.locator('#judge-open').isVisible())) problems.push(`${who}, the page offers no sign-in button for the runner it names`);
-        else if (!(await live.locator('#judge-open').innerText()).includes('by invitation')) problems.push(`${who}, the sign-in button does not say it is by invitation`);
+        // Bring-your-own-key is the pattern (owner, 2026-11-28): no sign-in button, no code box, and nothing says
+        // the hosted runner is by invitation. Where the page was published with a runner that takes a visitor's
+        // keys (no runner in the address), the key box is at the top; with a runner in the address it is not.
+        if (/invitation/i.test(closed)) problems.push(`${who}, the page still says the hosted runner is by invitation: ${JSON.stringify(closed)}`);
+        if (await live.locator('#judge-open, #judge-dialog, #judge-code').count()) problems.push(`${who}, the page still has a sign-in button or a code box`);
+        if ((await live.locator('#keys').isVisible()) === Boolean(query)) problems.push(`${who}, the key box at the top is ${query ? 'shown for a runner named in the address' : 'not shown on the published page'}`);
+        // the site's top bar: the brand and a Home link go back to gladiatorbench.com, and Ledger is marked as open
+        if ((await live.locator('.site-nav a.brand').getAttribute('href')) !== 'https://gladiatorbench.com/') problems.push(`${who}, the brand at the top does not go back to gladiatorbench.com`);
+        if (!(await live.locator('.site-nav a', { hasText: 'Home' }).count())) problems.push(`${who}, the top bar has no Home link`);
+        if ((await live.locator('.site-nav a[aria-current="page"]').innerText()) !== 'Ledger') problems.push(`${who}, the top bar does not mark Ledger as the page that is open`);
+        if (!(await live.locator('.foot-nav a[href="https://gladiatorbench.com/"]').count())) problems.push(`${who}, the foot of the page has no way home`);
         await live.close();
       }
       if ((runner.signins || []).length) problems.push('a visitor with no invitation was sent to the runner to sign in');
@@ -1194,7 +1200,8 @@ async function main() {
         const banner = await own.locator('#live-banner').innerText();
         if (!banner.includes(runnerUrl) || !banner.includes('no sign-in')) problems.push(`the banner does not say which runner the page is using, or that it needs no sign-in: ${JSON.stringify(banner)}`);
         if (banner.includes('signed in')) problems.push('a visitor using their own runner is told they are signed in');
-        if (await own.locator('#judge-open').isVisible()) problems.push('a sign-in button is shown for a runner that asks for none');
+        if (await own.locator('#judge-open').count()) problems.push('a sign-in button is shown for a runner that asks for none');
+        if (await own.locator('#keys').isVisible()) problems.push('the key box is offered for a runner of the visitor’s own, which pays with the key it holds');
         if (await own.locator('#judge-out').count()) problems.push('a sign-out button is shown for a runner that asks for no sign-in');
         await pickPair(own);
         await own.waitForSelector('#live-go', { timeout: 5000 }).catch(() => problems.push('a runner that asks for no sign-in did not open live races'));
@@ -1231,43 +1238,85 @@ async function main() {
         runner.own = false;
       }
 
-      // A hosted runner that takes a visitor's own key. The page offers it with one button and contacts nobody
-      // until it is pressed; then a field for each provider the pair needs, the button off until each is filled,
-      // what happens to the key said beside it, and the key sent with the race and kept nowhere else.
+      // A hosted runner that takes a visitor's own keys. The key box is at the top of the page (owner,
+      // 2026-11-28): four fields, any number filled, at least one to race. Nobody is contacted until keys are
+      // added; with keys in, step 2 lists the models of those providers, a pair needs a key for each of its
+      // providers, what happens to the keys is said beside them, and they go with the race and nowhere else.
+      // They are kept in the tab's session storage only: a reload keeps them, a new tab and "Forget" do not.
       {
         runner.takesKeys = true;
         const KEYS = { [pair.a.split(':')[0]]: 'sk-test-first-key-0000000000000000aaaa', [pair.b.split(':')[0]]: 'sk-test-second-key-000000000000000bbbb' };
+        const names = Object.keys(KEYS);
+        const fields = names.length;
+        const PROVIDER = { anthropic: 'Anthropic', openai: 'OpenAI', google: 'Google', openrouter: 'OpenRouter' };
         const signinsBefore = (runner.signins || []).length;
-        // published with that runner: nothing in the address, and nothing asked of the runner before the button
+        // published with that runner: nothing in the address, and nothing asked of the runner before keys are in
         server.live = { runner: runnerUrl, own_keys: true };
-        const keyed = await (await browser.newContext()).newPage();
+        const keyContext = await browser.newContext();
+        const keyed = await keyContext.newPage();
         keyed.on('pageerror', (e) => problems.push(`own-key page error: ${e.message}`));
         await keyed.goto(`${origin}${BASE}`);
         const before = runner.calls || 0;
         await pickPair(keyed);
         await keyed.waitForSelector('#live-own-key-go', { timeout: 5000 }).catch(() => problems.push('a page published with a runner that takes a visitor’s key does not offer it'));
-        if ((runner.calls || 0) !== before) problems.push('the runner was contacted before the visitor asked to race with their own key');
-        if (await keyed.locator('#live-go, #live input').count()) problems.push('a key is asked for before the visitor chose to race with their own');
+        if ((runner.calls || 0) !== before) problems.push('the runner was contacted before the visitor added a key');
+        if (await keyed.locator('#live-go, #live input').count()) problems.push('a key is asked for in step 3 before the visitor chose to race with their own');
         const offer = await keyed.locator('#live-soon').innerText();
-        if (!offer.includes('with a key you paste in') || !offer.includes('your own machine')) problems.push(`the note does not offer both ways to race with one's own key: ${JSON.stringify(offer)}`);
+        if (!offer.includes('key box at the top') || !offer.includes('your own machine')) problems.push(`the note does not offer both ways to race with one's own key: ${JSON.stringify(offer)}`);
+        if (!(await keyed.locator('#keys-open').isVisible())) problems.push('the key box at the top of the page has no button to open it');
+        // the button in step 3 opens the box at the top: four hidden fields, each named with its .env variable
         await keyed.locator('#live-own-key-go').click();
-        await keyed.waitForSelector('#live-keys input', { timeout: 8000 }).catch(() => problems.push('choosing to race with one’s own key did not ask for it'));
-        const fields = Object.keys(KEYS).length;
-        if ((await keyed.locator('#live-keys input[type="password"]').count()) !== fields) problems.push(`the key box does not have one hidden field for each of the ${fields} provider(s) the pair needs`);
-        if (!(await keyed.locator('#live-go').isDisabled())) problems.push('the race button is on before a key is typed');
+        await keyed.waitForSelector('#keys-form input', { state: 'visible', timeout: 5000 }).catch(() => problems.push('the button in step 3 did not open the key box'));
+        if ((await keyed.locator('#keys-form input[type="password"]').count()) !== 4) problems.push('the key box does not have four hidden fields');
+        const form = await keyed.locator('#keys-form').innerText();
+        for (const part of ['Anthropic', 'ANTHROPIC_API_KEY', 'OpenAI', 'OPENAI_API_KEY', 'Google Gemini', 'GEMINI_API_KEY', 'OpenRouter', 'OPENROUTER_API_KEY']) {
+          if (!form.includes(part)) problems.push(`the key box does not name ${JSON.stringify(part)}`);
+        }
+        for (const part of [new URL(runnerUrl).host, 'does not store or log it', 'not in the record', 'this tab only', 'a reload keeps them', 'closing the tab', 'small spending limit', 'your own machine']) {
+          if (!form.includes(part)) problems.push(`what happens to a key is not said in the key box (${JSON.stringify(part)}): ${JSON.stringify(form.slice(0, 300))}`);
+        }
+        // none typed: at least one is asked for, and nothing is sent
+        await keyed.locator('#keys-save').click();
+        await keyed.waitForFunction(() => document.getElementById('keys-note').innerText.includes('at least one key'), null, { timeout: 5000 }).catch(() => problems.push('the key box takes no keys at all without saying one is needed'));
+        if ((runner.calls || 0) !== before) problems.push('the runner was contacted with no key in');
+        // one key: the first model's provider
+        await keyed.fill(`#key-${names[0]}`, `  ${KEYS[names[0]]}  `);
+        await keyed.locator('#keys-save').click();
+        await keyed.waitForSelector('#keys-form', { state: 'hidden', timeout: 5000 }).catch(() => problems.push('the key box stayed open once a key was in'));
+        if (!(await keyed.locator('#keys-summary').innerText()).includes(PROVIDER[names[0]])) problems.push('the key box does not say whose key is in');
+        if (!(await keyed.locator('#keys-forget').isVisible())) problems.push('with a key in, there is no way to forget it');
+        // step 2 now lists that provider's models only (the two chosen stay), with a box for the rest
+        await keyed.waitForSelector('#all-models-row', { state: 'visible', timeout: 5000 }).catch(() => problems.push('with a key in, step 2 has no box to show the models with no key'));
+        const listed = await keyed.locator('#first-list input').evaluateAll((inputs) => inputs.map((i) => i.value));
+        const stray = listed.filter((m) => m.split(':')[0] !== names[0] && m !== pair.a && m !== pair.b);
+        if (stray.length) problems.push(`with only the ${names[0]} key in, step 2 still lists ${stray.join(', ')}`);
+        await keyed.locator('#all-models').check();
+        const all = await keyed.locator('#first-list input').evaluateAll((inputs) => inputs.map((i) => i.value));
+        if (!listed.every((m) => all.includes(m)) || !all.some((m) => m.split(':')[0] !== names[0])) problems.push('ticking "show the models you have no key for" did not bring the rest back');
+        await keyed.locator('#all-models').uncheck();
+        if (fields > 1) {
+          // the pair needs a second provider's key: named, with a button to add it, and no race button yet
+          await keyed.waitForSelector('#live-needs-key', { timeout: 8000 }).catch(() => problems.push('a pair with a provider that has no key in does not say which key it needs'));
+          const needs = await keyed.locator('#live-needs-key').innerText().catch(() => '');
+          if (!needs.includes(PROVIDER[names[1]])) problems.push(`the pair asks for a key without naming ${PROVIDER[names[1]]}: ${JSON.stringify(needs)}`);
+          if (await keyed.locator('#live-go').count()) problems.push('the race button is offered with one of two keys in');
+          await keyed.locator('#live-add-key').click();
+          await keyed.waitForSelector('#keys-form input', { state: 'visible', timeout: 5000 });
+          await keyed.fill(`#key-${names[1]}`, KEYS[names[1]]);
+          await keyed.locator('#keys-save').click();
+        }
+        await keyed.waitForSelector('#live-go', { timeout: 8000 }).catch(() => problems.push('with a key in for each provider of the pair, the race button is not offered'));
+        if (await keyed.locator('#live-go').isDisabled()) problems.push('the race button stays off with every key in');
+        if (await keyed.locator('#live input:not([type="checkbox"])').count()) problems.push('step 3 still asks for keys typed there');
         const told = await keyed.locator('#live-keys').innerText();
-        for (const part of [new URL(runnerUrl).host, 'does not store or log it', 'not in the record', 'this tab only', 'small spending limit', 'your own machine']) {
-          if (!told.includes(part)) problems.push(`what happens to the key is not said (${JSON.stringify(part)}): ${JSON.stringify(told.slice(0, 300))}`);
+        for (const part of [new URL(runnerUrl).host, 'does not store or log them', 'not in the record', 'this tab only', 'small spending limit', 'your own machine']) {
+          if (!told.includes(part)) problems.push(`what happens to the keys is not said beside the race (${JSON.stringify(part)}): ${JSON.stringify(told.slice(0, 300))}`);
         }
         const limits = await keyed.locator('#live-budget').innerText();
         for (const part of ['$0.40 at most', 'paid from your own key', '12 such races an hour']) if (!limits.includes(part)) problems.push(`the limits of an own-key race lack ${JSON.stringify(part)}: ${JSON.stringify(limits)}`);
         if (limits.includes('OpenRouter $')) problems.push('an own-key race is shown the runner’s own budgets, which it does not touch');
         if ((await keyed.locator('#live-runs, #live-who').count()) !== 0) problems.push('an own-key race offers batches, which the runner does not play with a visitor’s key');
-        const names = Object.keys(KEYS);
-        await keyed.fill(`#live-key-${names[0]}`, `  ${KEYS[names[0]]}  `);
-        if (fields > 1 && !(await keyed.locator('#live-go').isDisabled())) problems.push('the race button is on with only one of two keys typed');
-        for (const name of names.slice(1)) await keyed.fill(`#live-key-${name}`, KEYS[name]);
-        if (await keyed.locator('#live-go').isDisabled()) problems.push('the race button stays off with every key typed');
+        if (!(await keyed.locator('#first-list label', { hasText: 'can race live' }).count())) problems.push('with keys in, step 2 does not say which models can race live');
         // a key its provider refuses: the runner's words, no lanes left on screen, nothing else changed
         runner.refuseKey = `${names[0]} did not accept this key (AuthenticationError, HTTP 401).`;
         await keyed.locator('#live-go').click();
@@ -1280,20 +1329,35 @@ async function main() {
         if (JSON.stringify(runner.asked.keys) !== JSON.stringify(KEYS)) problems.push(`the race carried ${JSON.stringify(Object.keys(runner.asked.keys || {}))} as its keys, not one for each provider of the pair`);
         if (runner.asked.token || runner.asked.invite || runner.asked.code) problems.push('an own-key race carried a sign-in');
         if ((runner.signins || []).length !== signinsBefore) problems.push('the page tried to sign in for an own-key race');
-        // and they are nowhere else: not stored, not in the address, not on the page, not in the report
+        // and they are in the tab's session storage and nowhere else: not in local storage, the address, the page
+        // or the report
         const kept = await keyed.evaluate((keys) => {
-          const stores = JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)]);
+          const lasting = JSON.stringify(Object.entries(localStorage));
+          const session = JSON.stringify(Object.entries(sessionStorage));
           const shown = document.body.innerText + location.href + document.documentElement.outerHTML + (window.ledgerDemo.lastLiveReport || '');
-          return keys.filter((k) => stores.includes(k) || shown.includes(k)).length;
+          return { leaked: keys.filter((k) => lasting.includes(k) || shown.includes(k)).length, inSession: keys.filter((k) => session.includes(k)).length };
         }, Object.values(KEYS));
-        if (kept) problems.push('a key the visitor typed is kept in storage, the address, the page or the report');
-        if (!(await keyed.locator('#foot-view').innerText()).includes('does not store it')) problems.push('the small print of an own-key race does not say what happens to the key');
-        // a reload forgets them: the page is the public one again
+        if (kept.leaked) problems.push('a key the visitor typed is kept in local storage, the address, the page or the report');
+        if (kept.inSession !== fields) problems.push('the keys are not kept in the tab’s session storage, so a reload would ask for them again');
+        if (!(await keyed.locator('#foot-view').innerText()).includes('does not store them')) problems.push('the small print of an own-key race does not say what happens to the keys');
+        // a reload keeps them: the pair can race again with nothing typed
         await keyed.reload();
         await pickPair(keyed);
-        await keyed.waitForSelector('#live-own-key-go', { timeout: 5000 }).catch(() => problems.push('after a reload the page still holds the visitor’s keys'));
-        if (await keyed.locator('#live-keys input').count()) problems.push('after a reload the key box is still open');
-        await keyed.context().close();
+        await keyed.waitForSelector('#live-go', { timeout: 8000 }).catch(() => problems.push('after a reload the visitor’s keys were lost'));
+        if (!(await keyed.locator('#keys-summary').innerText()).includes('Your keys are in')) problems.push('after a reload the key box does not say the keys are in');
+        // another tab does not have them (session storage is the tab's own)
+        const other = await keyContext.newPage();
+        await other.goto(`${origin}${BASE}`);
+        await pickPair(other);
+        await other.waitForSelector('#live-own-key-go', { timeout: 8000 }).catch(() => problems.push('a new tab already holds the keys typed in another'));
+        await other.close();
+        // "Forget my keys": gone from the tab at once, and the page is the public one again
+        await keyed.locator('#keys-forget').click();
+        await keyed.waitForSelector('#live-own-key-go', { timeout: 8000 }).catch(() => problems.push('after "Forget my keys" step 3 still offers a race'));
+        const forgotten = await keyed.evaluate((keys) => keys.filter((k) => JSON.stringify(Object.entries(sessionStorage)).includes(k)).length, Object.values(KEYS));
+        if (forgotten) problems.push('"Forget my keys" left them in the tab’s session storage');
+        if (await keyed.locator('#all-models-row').isVisible()) problems.push('with no keys in, step 2 still narrows the list to keyed models');
+        await keyContext.close();
         server.live = null;
         // and a runner that does not take keys is never offered that way
         runner.takesKeys = false;
@@ -1378,30 +1442,20 @@ async function main() {
       if (await wrong.locator('#live-go, #live-jump').count()) problems.push('a refused invitation still offers a live race');
       await wrong.close();
 
-      // Signing in from the page itself: a button opens a box, the code typed there signs the browser in, and a
-      // result already on screen gets its live panel. No address has to be put together by hand.
+      // The public page has no sign-in button and no code box (owner, 2026-11-28: bring-your-own-key is the
+      // pattern, and the contest asked for no shared access code). An invitation link still signs a browser in
+      // for the runner's own budget, and signing out goes back to the public page.
       const typed = await (await browser.newContext()).newPage();
       typed.on('pageerror', (e) => problems.push(`sign-in page error: ${e.message}`));
       await typed.goto(`${origin}${BASE}?runner=${encodeURIComponent(runnerUrl)}`);
       await pickPair(typed);
       await typed.waitForSelector('#live-soon', { timeout: 5000 });
-      if (!(await typed.locator('#judge-open').isVisible())) problems.push('the public page offers no sign-in button');
-      await typed.locator('#judge-open').click();
-      await typed.fill('#judge-code', 'not-the-code');
-      await typed.locator('#judge-go').click();
-      await typed.waitForFunction(() => document.getElementById('judge-note').innerText.includes('not accepted'), null, { timeout: 8000 }).catch(() => problems.push('a wrong code typed into the sign-in box is not refused in plain words'));
-      // 'not-the-code' is 12 characters and its SHA-256 starts 8970b: the box says both, and never the code
-      const refusal = await typed.locator('#judge-note').innerText();
-      for (const part of ['12 characters', 'fingerprint 8970b']) if (!refusal.includes(part)) problems.push(`a refused code is not described (${part}): ${JSON.stringify(refusal)}`);
-      if (refusal.includes('not-the-code')) problems.push('the sign-in box repeated the refused code');
-      if (await typed.locator('#live-go').count()) problems.push('a wrong code opened live races');
-      await typed.fill('#judge-code', 'judge-invite');
-      await typed.locator('#judge-go').click();
-      await typed.waitForFunction(() => document.getElementById('live-banner').innerText.includes('signed in for live races'), null, { timeout: 8000 }).catch(() => problems.push('the right code typed into the sign-in box did not sign the visitor in'));
-      await typed.waitForSelector('#live-go', { timeout: 8000 }).catch(() => problems.push('after signing in from the box, the result on screen did not get its live panel'));
-      if (await typed.locator('#judge-dialog[open]').count()) problems.push('the sign-in box stayed open after signing in');
-      if (await typed.locator('#judge-open').isVisible()) problems.push('the sign-in button is still shown to a signed-in visitor');
-      if (typed.url().includes('judge-invite')) problems.push('the typed code ended up in the address bar');
+      if (await typed.locator('#judge-open, #judge-dialog, #judge-code').count()) problems.push('the public page still has a sign-in button or a code box');
+      await typed.goto(`${origin}${BASE}?runner=${encodeURIComponent(runnerUrl)}&invite=judge-invite`);
+      await typed.waitForFunction(() => document.getElementById('live-banner').innerText.includes('signed in for live races'), null, { timeout: 15000 }).catch(() => problems.push('an invitation link no longer signs the visitor in'));
+      await pickPair(typed);
+      await typed.waitForSelector('#live-go', { timeout: 8000 }).catch(() => problems.push('after signing in by an invitation link, the result on screen did not get its live panel'));
+      if (typed.url().includes('judge-invite')) problems.push('the invitation stayed in the address bar');
       // and out again: back to the public page
       await typed.locator('#judge-out').click();
       await typed.waitForSelector('#live-soon', { timeout: 8000 }).catch(() => problems.push('signing out did not return to the public page'));
