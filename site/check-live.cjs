@@ -160,24 +160,31 @@ function filingRunner(filed) {
       }
       res.writeHead(200, { ...cors, 'Content-Type': 'text/event-stream; charset=utf-8' });
       const send = (kind, value) => res.write(`event: ${kind}\ndata: ${JSON.stringify({ event: kind, ...value })}\n\n`);
-      send('match_start', { models: { A: A.id, B: B.id } });
-      for (const [side, x] of [['A', A], ['B', B]]) {
-        for (const result of x.results) {
-          const attempt = result.attempt || 1;
-          let clock = 0;
-          for (const turn of result.turns.slice(0, 6)) {
-            clock += turn.call_s || 0;
-            send('step', { side, attempt, turn: turn.turn, tool_name: turn.tool_name, tool_args: turn.tool_args, error: null, call_s: turn.call_s, cost_usd: turn.cost_usd, tokens: 100, elapsed_s: clock });
+      // a single race first waits its turn in line for a moment, as one with a visitor's own key does on the real
+      // runner when every place in its lane is taken: the page says its place, then the race starts by itself
+      const play = () => {
+        send('match_start', { models: { A: A.id, B: B.id } });
+        for (const [side, x] of [['A', A], ['B', B]]) {
+          for (const result of x.results) {
+            const attempt = result.attempt || 1;
+            let clock = 0;
+            for (const turn of result.turns.slice(0, 6)) {
+              clock += turn.call_s || 0;
+              send('step', { side, attempt, turn: turn.turn, tool_name: turn.tool_name, tool_args: turn.tool_args, error: null, call_s: turn.call_s, cost_usd: turn.cost_usd, tokens: 100, elapsed_s: clock });
+            }
+            send('attempt_end', { side, attempt, passed: result.passed, termination: result.termination, grade_details: result.grade_details });
           }
-          send('attempt_end', { side, attempt, passed: result.passed, termination: result.termination, grade_details: result.grade_details });
         }
-      }
-      // the real runner files the record, then says the race is over
-      records.set(record.body.run_id, record);
-      if (ask.runs > 1) send('batch', { batch: listed(record) });
-      // (on one line: the file is indented, and a line of JSON only ever breaks outside a string)
-      else res.write(`event: record\ndata: {"event":"record","record":${sealedText(record.body.run_id).replace(/\n\s*/g, '')},"operator":{}}\n\n`);
-      res.end();
+        // the real runner files the record, then says the race is over
+        records.set(record.body.run_id, record);
+        if (ask.runs > 1) send('batch', { batch: listed(record) });
+        // (on one line: the file is indented, and a line of JSON only ever breaks outside a string)
+        else res.write(`event: record\ndata: {"event":"record","record":${sealedText(record.body.run_id).replace(/\n\s*/g, '')},"operator":{}}\n\n`);
+        res.end();
+      };
+      if (ask.runs > 1) return play();
+      send('queued', { position: 1, places: 3 });
+      setTimeout(play, 1500);
     });
   });
   server.asked = [];
@@ -308,6 +315,7 @@ async function main() {
     await page.waitForFunction(() => !document.getElementById('live-go').disabled, null, { timeout: 15000 });
     const first = await page.evaluate(() => window.ledgerDemo.current());
     await page.locator('#live-go').click();
+    await page.waitForFunction(() => (document.getElementById('live-opening') || {}).innerText?.includes('You are next in line'), null, { timeout: 15000 }).catch(() => problems.push('a race waiting its turn does not say its place in line'));
     await page.waitForFunction(() => (document.getElementById('live-became') || {}).innerText && !document.getElementById('live-became').innerText.includes('Joining'), null, { timeout: 60000 }).catch(() => problems.push('a race that ended never said what became of it'));
     const became = await page.locator('#live-became').innerText().catch(() => '');
     check(became.includes('in the record now') && became.includes('the verdict above counts it'), `after the race the page says: ${became}`);
@@ -322,6 +330,7 @@ async function main() {
     const outcome = await page.locator('#live-outcome').innerText().catch(() => '');
     check((await page.locator('#live-outcome.win[data-kind="process"]').count()) === 1 && outcome.includes('won on process') && outcome.includes('Both got every decision right'), `the race just run is said as: ${outcome.slice(0, 300)}`);
     check(/as usual: right in \d+ of \d+/.test(outcome) && /clean in \d+ of \d+/.test(outcome), `the box under the race does not set each result beside the record: ${outcome.slice(0, 400)}`);
+    check(((await page.locator('#live-opening').innerText().catch(() => '')) || '').startsWith('A new world is being generated'), 'once its turn came, the race still says it is waiting in line');
     const ends = await page.locator('#live-stage .outcome .end').allInnerTexts();
     check(ends.join(' | ') === 'Right result, a step skipped | ✓ Clean run', `the lanes of the race just run end with ${JSON.stringify(ends)}`);
     await page.waitForFunction((n) => document.querySelectorAll('#pair-graph .gdot:not(.live)').length === n, second.pairs, { timeout: 20000 }).catch(() => problems.push('the evidence graph does not show the race as one more scenario'));
