@@ -217,7 +217,14 @@ def test_the_service_takes_in_what_the_runner_files_and_hands_a_page_what_it_lac
     threading.Thread(target=server.serve_forever, daemon=True).start()
     at = f"http://127.0.0.1:{server.server_address[1]}"
     try:
-        status, health, _ = get(f"{at}/health")
+        status, health, headers = get(f"{at}/health")
+        # the record service is for pages to read, never for search: every answer says so, and its robots.txt
+        # turns every crawler away
+        assert headers["X-Robots-Tag"] == "noindex, nofollow"
+        assert get(f"{at}/nothing")[2]["X-Robots-Tag"] == "noindex, nofollow"
+        with urllib.request.urlopen(f"{at}/robots.txt", timeout=30) as robots:
+            assert robots.read() == b"User-agent: *\nDisallow: /\n"
+            assert robots.headers["X-Robots-Tag"] == "noindex, nofollow"
         assert (
             status == 200
             and health["ok"]

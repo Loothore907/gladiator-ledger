@@ -392,6 +392,10 @@ def handler_for(live: LiveRecord, origins: set[str]):
         def log_message(self, *_):  # never a path, a query or a body
             return
 
+        def end_headers(self):  # the record service is for pages to read, not for search: every answer says so
+            self.send_header("X-Robots-Tag", "noindex, nofollow")
+            super().end_headers()
+
         def _cors(self):
             origin = self.headers.get("Origin")
             if origin and (origin in origins or "*" in origins):
@@ -418,6 +422,13 @@ def handler_for(live: LiveRecord, origins: set[str]):
         def do_GET(self):
             path, _, query = self.path.partition("?")
             try:
+                if path == "/robots.txt":  # and every crawler is turned away at the door
+                    body = b"User-agent: *\nDisallow: /\n"
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/plain; charset=utf-8")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    return self.wfile.write(body)
                 if path == "/health":
                     return self._json(200, live.health())
                 if path == "/runs":
