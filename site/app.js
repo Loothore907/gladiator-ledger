@@ -2113,6 +2113,11 @@ async function keysChanged() {
   $('keys-summary').textContent = keysSummary();
   $('keys-open').textContent = keyMode ? 'Change keys' : 'Add your API keys';
   $('keys-forget').hidden = !keyMode;
+  // step 2 is narrowed (or widened) at once, from the record alone, before the box for the rest shows: the
+  // runner's list of models, asked for next, only adds the keyed models that have no record yet
+  if (!keyMode) liveModels = signInOutcome === 'signed' ? liveModels : null;
+  if (state.task) drawFirst();
+  if (state.a) drawSecond();
   $('all-models-row').hidden = !keyMode;
   await keyedModels();
   if (!$('step-verdict').hidden && shown.v) drawLive(shown.v);

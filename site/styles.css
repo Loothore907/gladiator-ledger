@@ -590,6 +590,7 @@ button:not(.quiet):not(.card):hover:enabled { filter: brightness(1.12); }
 .keys-forget-row { margin: 8px 0 0; }
 .keys-forget-row:has(button[hidden]) { display: none; }
 #all-models-row { margin: 0 0 10px; }
+#all-models-row[hidden] { display: none; } /* .check sets a display, which would win over the attribute */
 .foot-nav { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 12px; }
 @media (max-width: 600px) {
   .navlinks { display: none; }
