@@ -4,6 +4,11 @@ One static page that answers Ledger's question in the visitor's browser: of thes
 *this* task, which did it better, and what should I build? There is no server and no API key, and it makes no
 network request beyond the files in this folder unless a race runner is attached (below).
 
+**The look** is Gladiator Bench's (gladiator-core `design/DESIGN.md`): `tokens.css` is a copy of that design's
+tokens, and `fonts/` holds its three fonts (Archivo, Inter, JetBrains Mono, SIL Open Font License 1.1, licences
+beside them). `styles.css` maps this page's own names onto the tokens. Like everything else here they are files in
+this folder, so the page still loads nothing from anywhere else.
+
 On load the page starts the Relate graph engine (WebAssembly) in a worker, builds the same graph the `ledger`
 command line uses from `data/graph.json`, and then asks it the same Cypher questions. The visitor picks a
 workflow and two models that have played each other on it, chooses whose tolerance for mistakes applies, and gets

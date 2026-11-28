@@ -21,6 +21,10 @@ separate, earlier work, because Ledger was started after it and builds on its ou
 - **One copied file**, marked in its header: `ledger/scoring.py`, the per-pair judging rule (from Gladiator's
   `scorers/efficiency.py` and `scorers/outcome.py`, commit `c3dac6f` in the private history). It is copied so
   Ledger judges every pair exactly as Gladiator does.
+- **The page's look**, marked in its header: `site/tokens.css`, the colours, type and shapes of the Gladiator
+  Bench home page, copied unchanged from gladiator-core's `design/tokens.css` (written 2026-11-28, during the
+  contest), with the three fonts it names in `site/fonts/` (Archivo, Inter, JetBrains Mono, SIL Open Font
+  License 1.1, licences beside them). It is styling only: no code that the page runs.
 
 ## Gladiator changes made for Ledger
 In the Gladiator repositories, during the contest:

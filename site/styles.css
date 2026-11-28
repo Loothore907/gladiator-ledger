@@ -1,36 +1,29 @@
+/* The Gladiator Bench look (gladiator-core design/DESIGN.md). tokens.css, loaded first, is a copy of the design's
+   tokens and fonts; this page maps its own names onto them. The arena (deep teal) frames the page at the top and
+   the bottom; blue is always the first model and orange the second; green is a verdict. */
 :root {
   color-scheme: light dark;
-  --bg: #f6f5f1;
+  --bg: var(--panel);
   --surface: #ffffff;
-  --sunken: #efeee9;
-  --ink: #1b1f24;
-  --muted: #56606b;
-  --line: #d9d7cf;
-  --accent: #0d5c63;
+  --sunken: #e9eeed;
+  --accent: var(--arena);
   --accent-ink: #ffffff;
-  --accent-soft: #e2efef;
+  --accent-soft: #e2eeed;
   --warn: #8a5300;
   --warn-soft: #f8ecd4;
-  --neutral-soft: #e9e9e6;
-  --focus: #1a6fd6;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --neutral-soft: #e4e9e8;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #131619;
-    --surface: #1b1f23;
-    --sunken: #171a1e;
-    --ink: #e8eaed;
-    --muted: #a3acb6;
-    --line: #333a41;
+    --bg: #0d1415;
+    --surface: #141d1f;
+    --sunken: #101819;
     --accent: #72c8cc;
     --accent-ink: #0c1719;
     --accent-soft: #1c3336;
     --warn: #f0c170;
     --warn-soft: #3a2f18;
-    --neutral-soft: #272c31;
-    --focus: #8ab8ff;
+    --neutral-soft: #243033;
   }
 }
 
@@ -301,7 +294,8 @@ ul.plain li { margin-bottom: 3px; }
 .foot p { margin-bottom: 8px; }
 
 /* ---- the result as a fight card ---------------------------------------------------------------------------- */
-:root { --side-a: #2f6fb7; --side-b: #c9722b; --win: #12683f; --win-ink: #ffffff; --stop: #9b2c2c; --stop-soft: #fbeaea; }
+:root { --side-a: var(--a); --side-b: var(--b); --win-ink: #ffffff; --stop: var(--seal); --stop-soft: #fbeaea; }
+/* As text and thin lines on a dark ground the two lanes take lighter tints of the same blue and orange. */
 @media (prefers-color-scheme: dark) { :root { --side-a: #6aa5e6; --side-b: #e39a5a; --win: #1f7d50; --stop: #f0a3a3; --stop-soft: #3a1f1f; } }
 .center { text-align: center; }
 .tolerance { border: 0; padding: 0; margin: 0 0 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -536,3 +530,42 @@ button.gdot:hover, button.gdot:focus-visible { outline: 2px solid var(--ink); ou
 .more-group { margin: 12px 0 6px; font-weight: 650; font-size: 14.5px; }
 #second-more { margin-top: 12px; }
 #live-early-label { margin: 8px 0 0; }
+
+/* ---- the Gladiator Bench look: the arena at the top and the bottom, the design's type and shapes ---------- */
+/* The top and the foot run the full width of the window; their text keeps to the page's column (728px). */
+.top, .foot { max-width: none; padding-inline: max(16px, calc((100% - 728px) / 2)); }
+.top { padding-top: 34px; padding-bottom: 30px; background: linear-gradient(180deg, var(--arena2), var(--arena) 70%); color: var(--arena-ink); }
+.top a:focus-visible, .top button:focus-visible, .foot a:focus-visible { outline-color: var(--arena-focus); }
+.brand {
+  display: flex; align-items: center; gap: 10px; margin: 0 0 18px; color: var(--arena-ink);
+  font: 800 19px var(--display); font-stretch: 118%; letter-spacing: 0; text-transform: none;
+}
+.brand .mark { flex: none; width: 28px; height: 28px; }
+h1, h2, h3, .headline, legend, .fighter .name, .pair-graph-title, .live-pair { font-family: var(--display); font-stretch: 112%; }
+h1 { font-size: clamp(30px, 5.2vw, 44px); font-weight: 850; line-height: 1.08; letter-spacing: -0.02em; }
+h1 em { text-decoration-color: var(--b); }
+h2 { font-weight: 800; letter-spacing: -0.01em; }
+h3, legend, .headline, .fighter .name { font-weight: 750; }
+.top .lede { color: var(--arena-muted); }
+.top .status { color: var(--arena-faint); }
+.top .status.error { color: var(--sand); }
+.top .judge-row button.quiet { border-color: rgba(255, 255, 255, 0.45); color: var(--arena-ink); }
+.top .judge-row button.quiet:hover { background: rgba(255, 255, 255, 0.12); }
+.top .live-banner { border-color: var(--sand); background: var(--sand); color: var(--sand-ink); }
+.top .live-banner.refused { border-color: var(--warn); background: var(--warn-soft); color: var(--ink); }
+.top .live-banner button { background: var(--arena); border-color: var(--arena); color: #fff; }
+.top .live-banner a { color: inherit; }
+
+button { border-radius: var(--r-md); }
+button:not(.quiet):not(.card):hover:enabled { filter: brightness(1.12); }
+.num { background: var(--arena); color: #fff; }
+@media (prefers-color-scheme: dark) { .num { background: #2b5a5e; } }
+.card, .option, .tools li, .trail { border-radius: var(--r-lg); }
+.pair-graph, .fighter, .tape, .race-card, .verdict { border-radius: 16px; }
+.verdict.better { border-left-color: var(--win); }
+.better .kind { background: color-mix(in srgb, var(--win) 14%, transparent); color: var(--win); }
+@media (prefers-color-scheme: dark) { .better .kind { color: #7fd1a3; } }
+.vs { font-family: var(--display); font-weight: 800; }
+
+.foot { margin-top: 64px; padding-top: 28px; padding-bottom: 36px; border-top: 0; background: var(--arena2); color: #b9cccb; }
+.foot a { color: var(--arena-ink); }
