@@ -387,7 +387,8 @@ async function main() {
             .then(() => true, () => false);
           if (!drawn) problems.push(`clicking flow ${f}, ${a} vs ${b}: no verdict was drawn within ${DRAW_LIMIT_MS / 1000} seconds`);
           else if (Date.now() - asked > slowest.ms) Object.assign(slowest, { ms: Date.now() - asked, what: `flow ${f}, ${a} vs ${b}` });
-          // A fit call waits for the count to settle it (owner, 2026-11-27), on every verdict the page draws: a
+          // (The verdict and the counts sit in the folded head-to-head section, so they are read as textContent.)
+      // A fit call waits for the count to settle it (owner, 2026-11-27), on every verdict the page draws: a
           // headline that names a model to use is never in a band that is not a winner's, a verdict that waits
           // for more attempts is never in a winner's band unless it names the one settled model, and it says what
           // the attempts show so far. (A pair that never met has no verdict band of this kind.)
@@ -395,7 +396,7 @@ async function main() {
             const band = await page.evaluate(() => {
               const box = document.getElementById('verdict-band');
               const head = document.getElementById('verdict-headline');
-              return box && head ? { win: box.classList.contains('win'), headline: head.innerText, why: [...box.querySelectorAll('ul.why li')].map((n) => n.textContent) } : null;
+              return box && head ? { win: box.classList.contains('win'), headline: head.textContent, why: [...box.querySelectorAll('ul.why li')].map((n) => n.textContent) } : null;
             });
             if (band) {
               const waits = /not settled yet/.test(band.headline);
@@ -412,7 +413,7 @@ async function main() {
               const wrong = await page.evaluate(() => {
                 const row = [...document.querySelectorAll('.tape .tape-row')].find((r) => (r.querySelector('.lab') || {}).firstChild?.textContent === 'Right result');
                 const missed = (cell) => {
-                  const m = /^(\d+) of (\d+)$/.exec(cell ? cell.innerText.trim() : '');
+                  const m = /^(\d+) of (\d+)$/.exec(cell ? cell.textContent.trim() : ''); // textContent: the section may be folded
                   return m ? Number(m[2]) - Number(m[1]) : null;
                 };
                 const counted = row ? [missed(row.querySelector('.val.l')), missed(row.querySelector('.val.r'))] : [null, null];
@@ -554,16 +555,16 @@ async function main() {
             const busiest = [...told.checks].sort((x, y) => Math.min(...y.models.map((m) => m.attempts_with)) - Math.min(...x.models.map((m) => m.attempts_with)))[0];
             if (!Math.min(...busiest.models.map((m) => m.attempts_with))) problems.push('no process question was found in both models of the pair checked: nothing to judge');
             else {
-              const headline = () => page.locator('#verdict-headline').innerText();
+              const headline = () => page.locator('#verdict-headline').textContent();
               const before = await headline();
               const picker = () => page.locator(`#worked .question[data-check="${busiest.check}"] select`);
               await picker().selectOption('unforgivable');
-              const moved = await page.waitForFunction((old) => document.getElementById('verdict-headline')?.innerText !== old, before, { timeout: 20000 }).then(() => true, () => false);
+              const moved = await page.waitForFunction((old) => document.getElementById('verdict-headline')?.textContent !== old, before, { timeout: 20000 }).then(() => true, () => false);
               if (!moved || !/^Neither is fit/.test(await headline())) problems.push(`making "${busiest.check}" unforgivable did not make both models unfit: ${JSON.stringify(await headline())}`);
               if (!(await page.locator('.tape-row', { hasText: '(your check)' }).count())) problems.push('the visitor\'s own check is not listed among the faults');
               if ((await picker().inputValue()) !== 'unforgivable') problems.push('the level given to a process question is not kept on screen');
               await picker().selectOption('not counted');
-              await page.waitForFunction((old) => document.getElementById('verdict-headline')?.innerText === old, before, { timeout: 20000 }).catch(() => problems.push('taking the check away did not restore the verdict'));
+              await page.waitForFunction((old) => document.getElementById('verdict-headline')?.textContent === old, before, { timeout: 20000 }).catch(() => problems.push('taking the check away did not restore the verdict'));
               if (await page.locator('.tape-row', { hasText: '(your check)' }).count()) problems.push('a check that is not counted is still listed among the faults');
             }
           }
@@ -590,7 +591,7 @@ async function main() {
         if (!(await unmet.count())) continue;
         neverMet = { card: index, a: await first.inputValue(), b: await unmet.first().getAttribute('value') };
         await pickSecond(page, neverMet.b);
-        await page.waitForFunction(() => !document.getElementById('step-verdict').hidden && /never met/.test(document.getElementById('verdict-headline')?.innerText || ''), null, { timeout: 8000 }).catch(() => problems.push('a pair that never met did not get a plain "no verdict" result'));
+        await page.waitForFunction(() => !document.getElementById('step-verdict').hidden && /never met/.test(document.getElementById('verdict-headline')?.textContent || ''), null, { timeout: 8000 }).catch(() => problems.push('a pair that never met did not get a plain "no verdict" result'));
         if ((await page.locator('table.own tbody tr').count()) !== 2) problems.push('the no-verdict result does not show each model\'s own record');
         if (await page.locator('#verdict-band.win').count()) problems.push('a pair that never met was given a winner');
         unmetSeen += 1;
@@ -780,9 +781,9 @@ async function main() {
         await page.locator('#head-to-head > summary').click();
       }
       // The visitor's own say must move the verdict: stricter tolerance, then one fault made unforgivable.
-      const headline = () => page.locator('#verdict-headline').innerText();
+      const headline = () => page.locator('#verdict-headline').textContent();
       const settle = (was) =>
-        page.waitForFunction((old) => document.getElementById('verdict-headline')?.innerText !== old, was, { timeout: 5000 }).then(
+        page.waitForFunction((old) => document.getElementById('verdict-headline')?.textContent !== old, was, { timeout: 5000 }).then(
           () => true,
           () => false,
         );
@@ -798,7 +799,7 @@ async function main() {
       for (let i = 0; i < pickers && !moved; i += 1) {
         const before = await headline();
         await page.locator('select.level').nth(i).selectOption('unforgivable');
-        moved = await page.waitForFunction((old) => document.getElementById('verdict-headline')?.innerText !== old, before, { timeout: 1500 }).then(() => true, () => false);
+        moved = await page.waitForFunction((old) => document.getElementById('verdict-headline')?.textContent !== old, before, { timeout: 1500 }).then(() => true, () => false);
       }
       if (!(await page.locator('#head-to-head').evaluate((d) => d.open))) problems.push('the head-to-head section closed again when the verdict was redrawn');
       if (!pickers) problems.push('the result offers no fault whose level the visitor can set');
@@ -1179,7 +1180,7 @@ async function main() {
         if (!(await other.locator('#first-list label', { hasText: 'not yet tried here: no record on any workflow' }).count())) problems.push('a model with no record is not described as one on its card');
         if (await other.locator('#first-list label', { hasText: 'never-raced' }).filter({ hasText: 'not tested on this workflow yet' }).count()) problems.push('a model that has never raced here is described as only missing this workflow');
         await pickSecond(other, NEWCOMER);
-        await other.waitForFunction(() => /never met/.test(document.getElementById('verdict-headline')?.innerText || ''), null, { timeout: 8000 }).catch(() => problems.push('choosing a model with no record did not give a plain "no verdict" result'));
+        await other.waitForFunction(() => /never met/.test(document.getElementById('verdict-headline')?.textContent || ''), null, { timeout: 8000 }).catch(() => problems.push('choosing a model with no record did not give a plain "no verdict" result'));
         await other.waitForSelector('#live-go', { timeout: 8000 }).catch(() => problems.push('a model with no record, on the live list, cannot be raced'));
       }
       await other.close();
