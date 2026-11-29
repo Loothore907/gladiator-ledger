@@ -50,7 +50,8 @@ def test_the_page_has_one_address_in_search_whatever_follows_the_question_mark()
 def test_a_shared_link_shows_the_name_a_description_and_the_pages_own_picture():
     meta = head().meta
     title = (SITE / "index.html").read_text(encoding="utf-8").split("<title>")[1].split("</title>")[0]
-    assert title.endswith("| Gladiator Bench")
+    assert title == "Ledger · Gladiator Bench"  # design/DESIGN.md in gladiator-core, "The name"
+    assert meta["og:title"] == meta["twitter:title"] == title
     assert meta["og:site_name"] == "Gladiator Bench"
     assert 60 < len(meta["description"]) <= 155  # a search result shows it whole
     assert meta["og:description"] == meta["twitter:description"] == meta["description"]
@@ -68,6 +69,8 @@ def test_the_structured_data_is_well_formed_and_names_only_the_projects_own_addr
     thing = json.loads(data[0])
     assert thing["@context"] == "https://schema.org" and thing["@type"] == "WebApplication"
     assert thing["url"] == HOME
+    # a part named by its own name, inside the site (gladiator-core design/DESIGN.md, "The name")
+    assert thing["name"] == "Ledger" and thing["isPartOf"]["name"] == "Gladiator Bench"
     own = (HOME, "https://gladiatorbench.com/", "https://github.com/Loothore907/gladiator-ledger", "https://schema.org")
     for address in re.findall(r'"(https://[^"]+)"', data[0]):
         assert address.startswith(own), address
@@ -87,3 +90,10 @@ def test_the_sitemap_lists_the_page_by_its_canonical_address():
     ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
     listed = [loc.text for loc in ET.parse(SITE / "sitemap.xml").getroot().findall("s:url/s:loc", ns)]
     assert listed == [head().canonical]
+
+
+def test_the_wordmark_is_the_site_and_the_label_is_the_part():
+    page = (SITE / "index.html").read_text(encoding="utf-8")
+    assert re.findall(r'<a class="brand"[^>]*>.*?</svg>([^<]*)</a>', page, re.DOTALL) == ["Gladiator Bench"]
+    assert '<p class="eyebrow">Ledger</p>' in page
+    assert "Gladiator Ledger" not in page
