@@ -301,7 +301,7 @@ async function main() {
     await pick(page, 'Access', want.a, want.b);
     const round = await page.evaluate((run) => window.ledgerDemo.current().then((v) => v.rounds.findIndex((x) => x.run === run)), FILED[0]);
     check(round >= 0, `the verdict on screen has no scenario from ${FILED[0]}`);
-    await page.locator('#pair-graph button.gdot').nth(round).click();
+    await page.locator(`#pair-graph button.gdot[data-scenario="${round + 1}"]`).click(); // the rows stand newest first, so a scenario is found by its number
     await page.waitForSelector('#race .lane', { timeout: 20000 }).catch(() => problems.push('a scenario from the live record does not replay'));
     check(fetched.includes(`200 /replay/${FILED[0]}`), `the replay of ${FILED[0]} was not read from the live record (read: ${fetched.join(', ')})`);
     await page.waitForSelector('#world-graph svg', { timeout: 30000 }).catch(() => problems.push('the world of a scenario from the live record is not drawn'));

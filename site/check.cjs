@@ -475,7 +475,7 @@ async function main() {
     const squares = await page.locator('#pair-graph button.gdot').count();
     if (!squares) problems.push('the graph has no scenario to open');
     else {
-      const square = page.locator('#pair-graph button.gdot').first();
+      const square = page.locator('#pair-graph button.gdot[data-scenario="1"]'); // the first scenario (its row stands last: newest first)
       const label = await square.getAttribute('title');
       await square.click();
       const opened = await page.waitForSelector('#race-end', { timeout: 10000 }).then(() => true, () => false);
@@ -631,8 +631,16 @@ async function main() {
           // attempts of that scenario ended, exactly as the verdict's own rounds have it
           records: new Set(v.rounds.map((r) => r.run)).size,
           rows: document.querySelectorAll('#pair-graph .grow:not(.live)').length,
-          perRow: [...document.querySelectorAll('#pair-graph .grow:not(.live)')].map((row) => [row.dataset.run, row.querySelectorAll('.gdot').length]),
-          halves: [...document.querySelectorAll('#pair-graph .gdot:not(.live)')].map((cell) => [...cell.querySelectorAll('.half')].map((h) => ['clean', 'skipped', 'wrong'].find((k) => h.classList.contains(k))).join('/')).join(' '),
+          // the rows stand newest first (owner, 2026-11-29), so they are read back in the record's order here
+          perRow: [...document.querySelectorAll('#pair-graph .grow:not(.live)')].reverse().map((row) => [row.dataset.run, row.querySelectorAll('.gdot').length]),
+          halves: [...document.querySelectorAll('#pair-graph .grow:not(.live)')].reverse().flatMap((row) => [...row.querySelectorAll('.gdot')]).map((cell) => [...cell.querySelectorAll('.half')].map((h) => ['clean', 'skipped', 'wrong'].find((k) => h.classList.contains(k))).join('/')).join(' '),
+          // and in a box of a fixed height that scrolls, so a record a day does not take the screen
+          box: (() => {
+            const box = document.getElementById('graph-rows');
+            if (!box) return null;
+            const runs = [...box.querySelectorAll('.grow:not(.live)')].map((row) => row.dataset.run);
+            return { max: getComputedStyle(box).maxHeight, scrolls: getComputedStyle(box).overflowY, height: box.clientHeight, full: box.scrollHeight, newestFirst: runs.every((run, k) => k === 0 || runs[k - 1] >= run), inBox: document.querySelectorAll('#pair-graph .grow').length === box.querySelectorAll('.grow').length };
+          })(),
           wanted: v.rounds.map((r) => [[r.a_right, r.a_passed], [r.b_right, r.b_passed]].map(([right, clean]) => (clean ? 'clean' : right ? 'skipped' : 'wrong')).join('/')).join(' '),
           wantedRows: Object.entries(v.rounds.reduce((n, r) => ({ ...n, [r.run]: (n[r.run] || 0) + 1 }), {})),
           grid: document.querySelectorAll('.rounds, .round').length,
@@ -647,6 +655,36 @@ async function main() {
       });
       if (shown.dots !== shown.rounds || shown.a !== shown.winsA) problems.push(`the graph picture shows ${shown.dots} scenarios (${shown.a} won by the first model), the verdict has ${shown.rounds} (${shown.winsA})`);
       if (shown.pictures !== 1) problems.push(`the page should have one graph picture, it has ${shown.pictures}`);
+      if (!shown.box) problems.push('the rows of the graph picture are not in a box of their own');
+      else {
+        if (shown.box.max !== '260px' || !['auto', 'scroll'].includes(shown.box.scrolls)) problems.push(`the box of graph rows is not of a fixed height that scrolls: ${JSON.stringify(shown.box)}`);
+        if (shown.box.height > 261) problems.push(`the box of graph rows grows past its height: ${JSON.stringify(shown.box)}`);
+        if (!shown.box.newestFirst) problems.push('the rows of the graph picture do not stand newest first');
+        if (!shown.box.inBox) problems.push('a row of the graph picture is outside its scrolling box');
+      }
+      // The two sections under the race, the blueprint and the evidence, are folded under a header each and start
+      // closed (owner, 2026-11-29). They are opened here for the checks below, which read what is in them.
+      {
+        const folds = await page.evaluate(() => ['blueprint-fold', 'evidence-fold'].map((id) => {
+          const fold = document.getElementById(id);
+          return fold ? { id, open: fold.open, tag: fold.tagName, summary: fold.querySelector('summary')?.textContent || '', inRest: Boolean(fold.closest('.pane-rest')) } : { id, missing: true };
+        }));
+        for (const f of folds) {
+          if (f.missing) problems.push(`the result has no ${f.id} section`);
+          else if (f.tag !== 'DETAILS' || f.open || !f.inRest) problems.push(`the ${f.id} section should be a closed fold under the race: ${JSON.stringify(f)}`);
+        }
+        if (!folds[0].missing && !folds[0].summary.startsWith('Blueprint')) problems.push(`the blueprint fold's header reads ${JSON.stringify(folds[0].summary)}`);
+        if (!folds[1].missing && !folds[1].summary.startsWith('Evidence')) problems.push(`the evidence fold's header reads ${JSON.stringify(folds[1].summary)}`);
+        if (await page.locator('#evidence-fold #faults-seen, #blueprint-fold #answer-keys').count()) problems.push('the blueprint and the evidence are mixed up between their folds');
+        if (!(await page.locator('#blueprint-fold #faults-seen').count()) || !(await page.locator('#evidence-fold #answer-keys').count()) || !(await page.locator('#evidence-fold #download-spec').count())) problems.push('the folds do not hold the guardrails, the record list and the downloads where they belong');
+        for (const id of ['blueprint-fold', 'evidence-fold']) if (await page.locator(`#${id}`).count()) await page.locator(`#${id} > summary`).click();
+        await page.waitForTimeout(200);
+        const opened = await page.evaluate(() => ['blueprint-fold', 'evidence-fold'].map((id) => document.getElementById(id)?.open));
+        if (opened.some((x) => x !== true)) problems.push(`clicking the fold headers did not open them: ${JSON.stringify(opened)}`);
+        // (back to where the layout checks below start: clicking the headers scrolled the window down to them)
+        await page.locator('#h-verdict').scrollIntoViewIfNeeded();
+        await page.waitForTimeout(300);
+      }
       // Step 3 stands in two panes on a wide window (this one is 1280 wide): the answer, the race and the reports
       // on the left, the Relate graph on the right, which stays in view while the left is read down to its end.
       // On a narrow window the three parts read top to bottom, and nothing is wider than the window.
@@ -677,7 +715,7 @@ async function main() {
         for (const id of ['live', 'race', 'download-spec', 'verdict-band']) if (await page.locator(`#pane-graph #${id}`).count()) problems.push(`${id} is in the graph pane, not with the answer`);
         // (asked in the middle of the left side: at its very end the two panes end together, and the graph
         // leaves the window with the last of the reports, as it should)
-        await page.evaluate(() => document.querySelector('.pane-rest h3').scrollIntoView({ block: 'start' }));
+        await page.evaluate(() => document.getElementById('blueprint-fold').scrollIntoView({ block: 'start' }));
         await page.waitForTimeout(300);
         const read = await boxes();
         if (!(read.top.bottom < 0)) problems.push('the window was not scrolled past the answer for the check that the graph stays in view');

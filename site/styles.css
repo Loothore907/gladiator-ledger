@@ -623,3 +623,22 @@ button:not(.quiet):not(.card):hover:enabled { filter: brightness(1.12); }
   .tolerance { grid-template-columns: 1fr 1fr; }
   .tolerance .option.compact .sub .help { display: none; }
 }
+
+/* ---- the two sections under the race: the blueprint and the evidence, each folded under its own header ------- */
+.fold { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); margin: 18px 0 0; }
+.fold + .fold { margin-top: 10px; }
+.fold > summary { padding: 11px 14px; cursor: pointer; }
+.fold > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 10px; }
+.fold .fold-title { font-weight: 650; font-size: 16px; }
+.fold .fold-more { color: var(--muted); font-size: 13.5px; }
+.fold[open] > summary { border-bottom: 1px solid var(--line); }
+.fold > :not(summary) { margin-left: 14px; margin-right: 14px; }
+.fold > :last-child { margin-bottom: 14px; }
+.fold > .note:first-of-type { margin-top: 12px; }
+
+/* the rows of the graph picture, newest first, in a box of a fixed height that scrolls: about a week of daily
+   records shows at once, the older ones a scroll away (owner, 2026-11-29). The box reaches out to the rails so the
+   line from each row to them is not cut off. */
+.gscroll { max-height: 260px; overflow-y: auto; margin: 0 -16px; padding: 0 16px; scrollbar-width: thin; }
+.gscroll:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 8px; }
+@media (max-width: 560px) { .gscroll { max-height: 300px; margin: 0 -12px; padding: 0 12px; } }
