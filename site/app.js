@@ -263,6 +263,8 @@ const $ = (id) => document.getElementById(id);
 
 const state = {
   headToHeadOpen: false, // the head-to-head section, once a visitor opens it, stays open as the verdict is redrawn
+  blueprintOpen: false, // the blueprint and evidence sections under the race (owner, 2026-11-29: closed by default)
+  evidenceOpen: false,
   flows: null,
   task: null,
   flow: null,
@@ -1653,7 +1655,15 @@ async function evidenceGraph(v, ring = null, justRan = false) {
     { class: 'graph', role: 'group', 'aria-label': `The graph behind this verdict: ${plural(n, 'recorded scenario')} in ${plural(rows.length, 'sealed match record')}${live.length ? ` and ${live.length} live` : ''}, each linked to the test version and to both models.` },
     el('div', { class: 'gtop' }, el('span', { class: 'gnode task', title: v.version }, v.version.split('/').pop().split(':')[0])),
     el('div', { class: 'gstem', 'aria-hidden': 'true' }),
-    el('div', { class: 'grows' }, el('span', { class: 'grail a', 'aria-hidden': 'true' }), el('span', { class: 'grail b', 'aria-hidden': 'true' }), rows.map(rowOf), liveRow, n || live.length ? null : el('p', { class: 'note' }, 'No recorded scenario links them yet.')),
+    // newest first, in a box of a fixed height that scrolls: a row a day had the picture take most of the screen
+    // (owner, 2026-11-29), and the oldest records are a scroll away inside it
+    el(
+      'div',
+      { class: 'grows' },
+      el('span', { class: 'grail a', 'aria-hidden': 'true' }),
+      el('span', { class: 'grail b', 'aria-hidden': 'true' }),
+      el('div', { class: 'gscroll', id: 'graph-rows', tabindex: '0', 'aria-label': 'Sealed match records, newest first' }, liveRow, [...rows].reverse().map(rowOf), n || live.length ? null : el('p', { class: 'note' }, 'No recorded scenario links them yet.')),
+    ),
     el('div', { class: 'gmodels' }, el('span', { class: 'gnode a' }, shortName(v.a), el('small', null, ' · top half')), el('span', { class: 'gnode b' }, shortName(v.b), el('small', null, ' · bottom half'))),
     n
       ? el(
@@ -1663,7 +1673,7 @@ async function evidenceGraph(v, ring = null, justRan = false) {
           key('skipped', 'right result, a step skipped'),
           key('wrong', 'wrong result'),
           key('took', 'took the scenario'),
-          el('span', null, 'each row is one sealed match record'),
+          el('span', null, 'each row is one sealed match record, newest first'),
         )
       : null,
     tip,
@@ -3810,7 +3820,10 @@ function drawVerdict(spec, v) {
   const bottom = [
     fight.stage,
 
-    el('h3', null, 'Blueprint'),
+    fold(
+      'blueprint',
+      'Blueprint',
+      'the job, the rules, the tools, the settings and the guardrails it was tested on',
     el('p', { class: 'note' }, 'What the result was earned on. Build the real flow to match it, then re-test.'),
     el('h4', null, 'The job, as tested'),
     el('blockquote', null, bp.brief),
@@ -3886,8 +3899,12 @@ function drawVerdict(spec, v) {
       { class: 'note' },
       `Unforgivable by default for a tool-using workflow: ${bp.unforgivable_defaults.join(', ')}. Change the list to fit your flow.`,
     ),
+    ),
 
-    el('h3', null, 'Evidence'),
+    fold(
+      'evidence',
+      'Evidence',
+      'the sealed match records, and the spec, cost and evidence reports to download',
     el(
       'ul',
       { class: 'plain evidence' },
@@ -3934,8 +3951,22 @@ function drawVerdict(spec, v) {
         'same content as data is its own file, for a program to read), the cost breakdown (per attempt, per right result, per clean run, per 1,000 runs, ' +
         'scenario by scenario) and the evidence report (fit, every fault with its count, every scenario and its sealed record).',
     ),
+    ),
   ];
   $('verdict-body').replaceChildren(panes(top, fight.graphs, bottom));
+}
+
+// One of the two sections under the race, folded under a labelled header and closed until a visitor opens it
+// (owner, 2026-11-29: the blueprint and the evidence took the screen below every result). Once opened it stays
+// open while the verdict is redrawn.
+function fold(name, title, what, ...body) {
+  const key = `${name}Open`;
+  return el(
+    'details',
+    { class: 'fold', id: `${name}-fold`, open: state[key], ontoggle: (event) => (state[key] = event.target.open) },
+    el('summary', null, el('span', { class: 'fold-title' }, title), el('span', { class: 'fold-more' }, `: ${what}`)),
+    body,
+  );
 }
 
 function download(markdown, name) {
