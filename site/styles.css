@@ -596,3 +596,30 @@ button:not(.quiet):not(.card):hover:enabled { filter: brightness(1.12); }
   .navlinks { display: none; }
   .keys-grid { grid-template-columns: 1fr; }
 }
+
+/* ---- the run pane before a race (owner, 2026-11-29): a small note, short tolerance cards, the record folded --- */
+.tested { border: 1px solid var(--line); border-left: 4px solid var(--muted); border-radius: 10px; background: var(--surface); padding: 10px 14px; margin: 12px 0; font-size: 14.5px; }
+.tested.settled { border-left-color: var(--accent); background: var(--accent-soft); }
+.tested p { margin: 0; }
+.tested .tested-kind { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; color: var(--muted); margin-bottom: 2px; }
+.tolerance { margin-bottom: 8px; gap: 8px; }
+.tolerance legend { margin-bottom: 6px; }
+.tolerance .option.compact { padding: 6px 10px; }
+.tolerance .option.compact .sub { font-size: 12.5px; }
+#verdict-echo { margin: 0 0 12px; font-size: 13.5px; }
+.head-to-head { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); margin-bottom: 18px; }
+.head-to-head > summary { padding: 10px 14px; cursor: pointer; }
+.head-to-head > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 10px; }
+.head-to-head .h2h-title { font-weight: 650; }
+.head-to-head .h2h-more { color: var(--muted); font-size: 13.5px; }
+.head-to-head[open] > summary { border-bottom: 1px solid var(--line); }
+.head-to-head > :not(summary) { margin-left: 12px; margin-right: 12px; }
+.head-to-head > .band.inside { margin-top: 12px; padding: 12px 16px; }
+.band.inside .headline { font-size: 18px; margin: 4px 0 8px; }
+.head-to-head > .tape { border: 0; padding: 0 6px; }
+.head-to-head > .notes { margin-top: 12px; }
+.head-to-head > .proof { margin-bottom: 12px; }
+@media (max-width: 640px) {
+  .tolerance { grid-template-columns: 1fr 1fr; }
+  .tolerance .option.compact .sub .help { display: none; }
+}
