@@ -2419,7 +2419,10 @@ async function drawLive(v) {
     let busy = refused;
     if (!refused) {
       try {
-        busy = Boolean((await fetch(`${runner.base}/health`).then((x) => x.json())).busy);
+        const health = await fetch(`${runner.base}/health`).then((x) => x.json());
+        // A runner that names a lane for races with the visitor's own key (`own`) never holds one up for its own
+        // race: such a race starts beside it, or waits its turn in that lane's line and is told its place.
+        busy = byKey && health.own ? false : Boolean(health.busy);
       } catch {
         busy = false; // a runner that cannot say is not held against the visitor: the race itself will answer
       }
@@ -2705,7 +2708,14 @@ async function drawLive(v) {
     ready();
     say.textContent = '';
     const lanes = { A: liveLane(a, 'a'), B: liveLane(b, 'b') };
-    stage.replaceChildren(el('p', { class: 'note' }, 'A new world is being generated and handed to both models. Nothing below is a replay.'), laneLegend(), lanes.A.node, lanes.B.node);
+    const starting = 'A new world is being generated and handed to both models. Nothing below is a replay.';
+    const opening = el('p', { class: 'note', id: 'live-opening', role: 'status', 'aria-live': 'polite' }, starting);
+    // with the visitor's own key, while every place in the runner's lane for such races is taken: the place in line
+    const inLine = (e) => {
+      const where = e.position === 1 ? 'You are next in line' : `You are number ${e.position} in line`;
+      opening.textContent = `Every place for a race with your own key is taken just now (${e.places} run at once). ${where}: the race starts by itself, and nothing is spent while it waits. Keep this page open.`;
+    };
+    stage.replaceChildren(opening, laneLegend(), lanes.A.node, lanes.B.node);
     follow(stage, 'center');
     try {
       const response = await fetch(`${runner.base}/race`, {
@@ -2719,6 +2729,8 @@ async function drawLive(v) {
       let record = null;
       let failed = null;
       await readEvents(response, (kind, e) => {
+        if (kind === 'queued') return inLine(e);
+        if (opening.textContent !== starting) opening.textContent = starting; // its turn came: the race is under way
         if (kind === 'step') lanes[e.side].step(e);
         else if (kind === 'attempt_end') lanes[e.side].end(e);
         else if (kind === 'record') record = e.record;
