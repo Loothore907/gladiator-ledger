@@ -642,3 +642,8 @@ button:not(.quiet):not(.card):hover:enabled { filter: brightness(1.12); }
 .gscroll { max-height: 260px; overflow-y: auto; margin: 0 -16px; padding: 0 16px; scrollbar-width: thin; }
 .gscroll:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 8px; }
 @media (max-width: 560px) { .gscroll { max-height: 300px; margin: 0 -12px; padding: 0 12px; } }
+
+/* the reports, under the folds once a race has finished (owner, 2026-11-29) */
+.reports { margin: 18px 0 0; padding: 4px 14px 2px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.reports h3 { margin: 10px 0 4px; }
+.reports .actions { margin-top: 8px; }

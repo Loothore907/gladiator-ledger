@@ -677,6 +677,8 @@ async function main() {
         if (!folds[1].missing && !folds[1].summary.startsWith('Evidence')) problems.push(`the evidence fold's header reads ${JSON.stringify(folds[1].summary)}`);
         if (await page.locator('#evidence-fold #faults-seen, #blueprint-fold #answer-keys').count()) problems.push('the blueprint and the evidence are mixed up between their folds');
         if (!(await page.locator('#blueprint-fold #faults-seen').count()) || !(await page.locator('#evidence-fold #answer-keys').count()) || !(await page.locator('#evidence-fold #download-spec').count())) problems.push('the folds do not hold the guardrails, the record list and the downloads where they belong');
+        // before any race the reports stay in the evidence fold, and their own section waits for a race to finish
+        if (!(await page.locator('#reports[hidden]').count())) problems.push('the reports section shows before any race has finished');
         for (const id of ['blueprint-fold', 'evidence-fold']) if (await page.locator(`#${id}`).count()) await page.locator(`#${id} > summary`).click();
         await page.waitForTimeout(200);
         const opened = await page.evaluate(() => ['blueprint-fold', 'evidence-fold'].map((id) => document.getElementById(id)?.open));
@@ -1047,6 +1049,13 @@ async function main() {
       // the live race offers its own report: this scenario, both costs, its sealed record, and that it is live
       const liveText = await live.evaluate(() => window.ledgerDemo.lastLiveReport || '');
       if (!(await live.locator('#download-live').count())) problems.push('the live result offers no report to download');
+      // once the race has finished, its report and the pair's three stand in a section of their own under the
+      // folds, not inside the evidence fold (owner, 2026-11-29)
+      const reports = await live.evaluate(() => {
+        const section = document.getElementById('reports');
+        return section ? { shown: !section.hidden && section.getBoundingClientRect().height > 0, race: Boolean(section.querySelector('#download-live')), spec: Boolean(section.querySelector('#download-spec')), inFold: Boolean(section.closest('details')), leftInFold: document.querySelectorAll('#evidence-fold button[id^="download-"]').length, afterFolds: Boolean(document.getElementById('evidence-fold')?.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING) } : null;
+      });
+      if (!reports || !reports.shown || !reports.race || !reports.spec || reports.inFold || reports.leftInFold || !reports.afterFolds) problems.push(`after a live race the reports are not in their own section under the folds: ${JSON.stringify(reports)}`);
       for (const part of ['# Live race report', 'live-check-1', '$0.0021', '$0.0034', 'This race cost $0.0055', 'joins the record']) {
         if (!liveText.includes(part)) problems.push(`the live race report lacks ${JSON.stringify(part)}`);
       }
