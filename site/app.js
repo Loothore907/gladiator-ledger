@@ -3766,7 +3766,8 @@ function fightCard(spec, v) {
   // Everything the record says about this pair, folded under one line (owner, 2026-11-29): the scenarios won, in
   // the summary, and the full verdict, the counts and the faults inside. It stays open once opened, across a
   // change of tolerance or of a level.
-  const won = v.wins[a] === v.wins[b] ? `${v.wins[a]} each` : `${shortName(a)} ${v.wins[a]}, ${shortName(b)} ${v.wins[b]}`;
+  // "won" beside each count: a name that ends in a number (DeepSeek V4.1 Flash 1017) must not run into it
+  const won = v.wins[a] === v.wins[b] ? `${v.wins[a]} each` : `${shortName(a)} won ${v.wins[a]}, ${shortName(b)} won ${v.wins[b]}`;
   const headToHead = el(
     'details',
     { class: 'head-to-head', id: 'head-to-head', open: state.headToHeadOpen, ontoggle: (event) => (state.headToHeadOpen = event.target.open) },
