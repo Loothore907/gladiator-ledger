@@ -3570,7 +3570,7 @@ function fightCard(spec, v) {
           'span',
           { class: 'text' },
           el('span', { class: 'name' }, sentence(name)),
-          el('span', { class: 'sub' }, `${PROFILE_HELP[name] || ''} ${percent(p.bar)} right needed.`),
+          el('span', { class: 'sub' }, el('span', { class: 'help' }, `${PROFILE_HELP[name] || ''} `), `${percent(p.bar)} right needed.`),
         ),
       );
     }),
@@ -3774,8 +3774,9 @@ function fightCard(spec, v) {
     band,
     el('div', { class: 'tape' }, tape, slipsHead, slips),
     wentWrong,
+    proof,
   );
-  return { answer: [card, testedNote(v), tolerance, echo, headToHead, proof], stage, graphs };
+  return { answer: [card, testedNote(v), tolerance, echo, headToHead], headToHead, stage, graphs };
 }
 
 function drawVerdict(spec, v) {
@@ -3802,8 +3803,9 @@ function drawVerdict(spec, v) {
         )
       : null,
     fight.answer,
-    d.notes.length ? el('ul', { class: 'notes' }, d.notes.map((n) => el('li', null, plainNames(n, [d.a, d.b])))) : null,
   ];
+  // what each model's wins were won on: part of the head-to-head, so folded with it
+  if (d.notes.length) fight.headToHead.insertBefore(el('ul', { class: 'notes' }, d.notes.map((n) => el('li', null, plainNames(n, [d.a, d.b])))), fight.headToHead.querySelector('.tape'));
   const bottom = [
     fight.stage,
 
