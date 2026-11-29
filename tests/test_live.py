@@ -415,7 +415,7 @@ def test_one_command_serves_the_page_beside_the_record_and_prints_the_address_th
         assert named["runner"] == runner.url and named["record"].startswith("http://127.0.0.1:")
         # the page itself, and what it cannot do without: its script and Relate's WebAssembly build
         with urllib.request.urlopen(f"{page_at}/", timeout=20) as response:
-            assert response.status == 200 and "Gladiator Ledger" in response.read().decode()
+            assert response.status == 200 and "Ledger · Gladiator Bench" in response.read().decode()
         wasm = next(p for p in sorted((site / "vendor").rglob("*.wasm")))
         with urllib.request.urlopen(f"{page_at}/{wasm.relative_to(site).as_posix()}", timeout=20) as response:
             assert response.headers["Content-Type"] == "application/wasm"

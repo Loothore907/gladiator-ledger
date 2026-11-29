@@ -2008,7 +2008,7 @@ function smallPrint() {
   if (!foot) return;
   foot.textContent =
     signInOutcome === 'signed'
-      ? `${ownRunner ? `This page can start live runs on the race runner at ${ownRunner}, which asks for no sign-in.` : 'You are signed in for live runs.'} The verdict in step 3 rests on recorded matches: finished, sealed and replayable here, read locally in this browser tab. A live race or batch you start is different: it is sent to a Gladiator runner, which calls the real models and spends real money ${ownRunner ? 'through the API key that runner holds, within the limits shown beside the button' : 'from the live budgets shown beside the button'}. What goes to the runner is the task, the two models${ownRunner ? ' and the settings' : ', the settings and your sign-in'}; nothing else. ${
+      ? `${ownRunner ? `This page can start live runs on the race runner at ${ownRunner}, which asks for no sign-in.` : 'You are signed in for live runs.'} The verdict in step 3 rests on recorded matches: finished, sealed and replayable here, read locally in this browser tab. A live race or batch you start is different: it is sent to a Gladiator Bench race runner, which calls the real models and spends real money ${ownRunner ? 'through the API key that runner holds, within the limits shown beside the button' : 'from the live budgets shown beside the button'}. What goes to the runner is the task, the two models${ownRunner ? ' and the settings' : ', the settings and your sign-in'}; nothing else. ${
           liveRecord.address
             ? 'Each live result is sealed, and joins the record as soon as the runner has filed it: Ledger’s live record takes it in, this page loads it into its graph, and the verdict is read again.'
             : 'Each live result is sealed and shown beside the record at once; it is counted in the verdict once it has been imported into the record, which happens in batches, not instantly.'
@@ -2017,8 +2017,8 @@ function smallPrint() {
           liveRecord.address ? ' Matches newer than the page are fetched from Ledger’s live record, a plain read of public records, and join the same graph in this tab.' : ''
         } ${
           keyMode
-            ? 'A live race you start here with your own API keys is different: it is sent, with the key of each provider it needs, to a Gladiator runner, which calls the real models and spends real money from your keys, up to the cap shown beside the button. What goes to the runner is the task, the two models, the settings and those keys; the runner uses them for that one race and does not store them. This page keeps your keys in this tab only, until you close it or press “Forget my keys”.'
-            : `This view cannot start a match. A live race calls paid model APIs, so it runs on a separate Gladiator runner with your own API key: ${keysOffered ? 'here, with the keys you add at the top of the page, or ' : ''}on your own machine (two commands, in the README).`
+            ? 'A live race you start here with your own API keys is different: it is sent, with the key of each provider it needs, to a Gladiator Bench race runner, which calls the real models and spends real money from your keys, up to the cap shown beside the button. What goes to the runner is the task, the two models, the settings and those keys; the runner uses them for that one race and does not store them. This page keeps your keys in this tab only, until you close it or press “Forget my keys”.'
+            : `This view cannot start a match. A live race calls paid model APIs, so it runs on a separate Gladiator Bench race runner with your own API key: ${keysOffered ? 'here, with the keys you add at the top of the page, or ' : ''}on your own machine (two commands, in the README).`
         }`;
 }
 
@@ -3552,7 +3552,7 @@ function fightCard(spec, v) {
     el(
       'p',
       { class: 'note center' },
-      `Matches played by Gladiator, an open engine · ${plural(v.evidence.length, 'sealed match record')} · the same settings for both` +
+      `Matches played by the Gladiator Bench engine, open source · ${plural(v.evidence.length, 'sealed match record')} · the same settings for both` +
         (settings[0] && settings[0].length === 1 ? `: ${settings[0][0]} effort` : '') +
         (settings[1] && settings[1].length === 1 ? `, $${str(settings[1][0], true)} limit per attempt` : ''),
     ),
