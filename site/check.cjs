@@ -760,6 +760,25 @@ async function main() {
     else if (!(await page.locator('#verdict-band').getAttribute('class')).includes('win')) {
       problems.push('the example button did not end on a verdict that names a model to use (the data has one)');
     } else {
+      // Before a race the page leads with a small note, not the verdict (owner, 2026-11-29): the full verdict and
+      // the counts are folded under the scenarios-won line, closed until the visitor opens them.
+      const pane = await page.evaluate(() => {
+        const note = document.getElementById('tested-note');
+        const fold = document.getElementById('head-to-head');
+        return {
+          note: note ? { settled: note.dataset.settled, text: note.innerText, green: note.classList.contains('win') } : null,
+          fold: fold ? { open: fold.open, summary: fold.querySelector('summary').innerText, holdsVerdict: fold.contains(document.getElementById('verdict-band')), holdsTape: Boolean(fold.querySelector('.tape')) } : null,
+        };
+      });
+      if (!pane.note) problems.push('a pair that has met has no note on what the record already shows');
+      else if (pane.note.settled === 'yes' && !/no need to race these two/.test(pane.note.text)) problems.push(`a settled pair's note does not say a race can be skipped: ${JSON.stringify(pane.note.text)}`);
+      if (!pane.fold) problems.push('the head-to-head counts are not folded into their own section');
+      else {
+        if (pane.fold.open) problems.push('the head-to-head section is open before the visitor opens it');
+        if (!/^Scenarios won, head to head/.test(pane.fold.summary)) problems.push(`the head-to-head section's line does not lead with the scenarios won: ${JSON.stringify(pane.fold.summary)}`);
+        if (!pane.fold.holdsVerdict || !pane.fold.holdsTape) problems.push('the verdict or the counts are not inside the head-to-head section');
+        await page.locator('#head-to-head > summary').click();
+      }
       // The visitor's own say must move the verdict: stricter tolerance, then one fault made unforgivable.
       const headline = () => page.locator('#verdict-headline').innerText();
       const settle = (was) =>
@@ -781,6 +800,7 @@ async function main() {
         await page.locator('select.level').nth(i).selectOption('unforgivable');
         moved = await page.waitForFunction((old) => document.getElementById('verdict-headline')?.innerText !== old, before, { timeout: 1500 }).then(() => true, () => false);
       }
+      if (!(await page.locator('#head-to-head').evaluate((d) => d.open))) problems.push('the head-to-head section closed again when the verdict was redrawn');
       if (!pickers) problems.push('the result offers no fault whose level the visitor can set');
       else if (!moved) problems.push('making every fault unforgivable never changed the example verdict');
       else {

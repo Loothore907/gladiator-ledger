@@ -262,6 +262,7 @@ const $ = (id) => document.getElementById(id);
 // ---- state ----------------------------------------------------------------------------------------------------
 
 const state = {
+  headToHeadOpen: false, // the head-to-head section, once a visitor opens it, stays open as the verdict is redrawn
   flows: null,
   task: null,
   flow: null,
@@ -3506,6 +3507,36 @@ function consistencyRows(v, a, b) {
   ];
 }
 
+// The small note at the top of a pair that has met (owner, 2026-11-29). It is not the verdict: the finish line of a
+// race is. Where the record already settles which of the two wins head to head (enough scenarios, rules.min_pairs,
+// and a split two equal models would rarely give, the verdict's own "better"), it says so and that a race can be
+// skipped; it never stops one. Below that it says only how far the record has got.
+function testedNote(v) {
+  const { a, b } = v;
+  const ran = plural(v.pairs, 'scenario');
+  const settled = v.verdict === 'better' && v.better;
+  const other = v.better === a ? b : a;
+  return el(
+    'div',
+    { class: `tested${settled ? ' settled' : ''}`, id: 'tested-note', 'data-settled': settled ? 'yes' : 'no' },
+    el('p', { class: 'tested-kind' }, settled ? 'Already tested' : 'Tested so far'),
+    settled
+      ? el(
+          'p',
+          null,
+          `We have raced this pair on this task ${plural(v.pairs, 'time')}, and ${shortName(v.better)} won ${v.wins[v.better]} of them against ${shortName(other)}. ` +
+            'Unless you have specific tolerance needs, there is no need to race these two head to head: you can save your API credits. You can still race them below.',
+        )
+      : el(
+          'p',
+          null,
+          v.pairs < rules.min_pairs
+            ? `These two have played ${ran} head to head, fewer than the ${rules.min_pairs} a recommendation needs. A race adds to the record.`
+            : `These two have played ${ran} head to head and neither is clearly ahead yet, so there is no recommendation. A race adds to the record.`,
+        ),
+  );
+}
+
 function fightCard(spec, v) {
   const { a, b } = v;
   const ids = [a, b];
@@ -3521,9 +3552,10 @@ function fightCard(spec, v) {
     el('legend', null, 'Whose tolerance decides?'),
     Object.keys(rules.policy.profiles).map((name) => {
       const p = rules.policy.profiles[name];
+      const help = `${PROFILE_HELP[name] || ''} ${percent(p.bar)} of attempts must end in the right result; a serious fault may show in at most ${percent(p.serious_share)} of them. A model is called fit only once its attempts settle it: with none wrong, ${sureAt(p.bar)}.`;
       return el(
         'label',
-        { class: `option compact${name === v.profile ? ' on' : ''}` },
+        { class: `option compact${name === v.profile ? ' on' : ''}`, title: help },
         el('input', {
           type: 'radio',
           name: 'profile',
@@ -3538,7 +3570,7 @@ function fightCard(spec, v) {
           'span',
           { class: 'text' },
           el('span', { class: 'name' }, sentence(name)),
-          el('span', { class: 'sub' }, `${PROFILE_HELP[name] || ''} ${percent(p.bar)} of attempts must end in the right result; a serious fault may show in at most ${percent(p.serious_share)} of them. A model is called fit only once its attempts settle it: with none wrong, ${sureAt(p.bar)}.`),
+          el('span', { class: 'sub' }, `${PROFILE_HELP[name] || ''} ${percent(p.bar)} right needed.`),
         ),
       );
     }),
@@ -3690,7 +3722,7 @@ function fightCard(spec, v) {
         : el('p', null, `No model tested on this task has been shown fit at ${v.profile} tolerance. That points to a larger model, more reasoning effort, or guardrails around the faults above; this page has no matches for those to show.`);
   const band = el(
     'div',
-    { class: `band ${kind}`, id: 'verdict-band' },
+    { class: `band ${kind} inside`, id: 'verdict-band' },
     el('p', { class: 'band-kind' }, `Verdict for this task, at ${v.profile} tolerance`),
     el('p', { class: 'headline', id: 'verdict-headline' }, plainNames(v.headline, ids)),
     why.length ? el('ul', { class: 'why' }, why) : null,
@@ -3731,7 +3763,19 @@ function fightCard(spec, v) {
           skippedLine.length ? el('p', { class: 'note' }, skippedLine[0]) : null,
         )
       : null;
-  return { answer: [card, band, tolerance, el('div', { class: 'tape' }, tape, slipsHead, slips), echo, wentWrong, proof], stage, graphs };
+  // Everything the record says about this pair, folded under one line (owner, 2026-11-29): the scenarios won, in
+  // the summary, and the full verdict, the counts and the faults inside. It stays open once opened, across a
+  // change of tolerance or of a level.
+  const won = v.wins[a] === v.wins[b] ? `${v.wins[a]} each` : `${shortName(a)} ${v.wins[a]}, ${shortName(b)} ${v.wins[b]}`;
+  const headToHead = el(
+    'details',
+    { class: 'head-to-head', id: 'head-to-head', open: state.headToHeadOpen, ontoggle: (event) => (state.headToHeadOpen = event.target.open) },
+    el('summary', null, el('span', { class: 'h2h-title' }, `Scenarios won, head to head: ${won}`), el('span', { class: 'h2h-more' }, ` of ${v.pairs} · the full verdict, counts and faults`)),
+    band,
+    el('div', { class: 'tape' }, tape, slipsHead, slips),
+    wentWrong,
+  );
+  return { answer: [card, testedNote(v), tolerance, echo, headToHead, proof], stage, graphs };
 }
 
 function drawVerdict(spec, v) {
