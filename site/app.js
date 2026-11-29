@@ -1882,7 +1882,8 @@ function liveLane(id, cls) {
       const details = e.grade_details || {};
       const faults = Object.entries(rules.fault_counters).filter(([counter]) => details[counter]).map(([counter, name]) => `${name}${details[counter] > 1 ? ` ×${details[counter]}` : ''}`);
       if (rules.ending_faults[e.termination]) faults.push(rules.ending_faults[e.termination]);
-      now.textContent = e.error ? `Stopped: ${e.error}` : 'Finished.';
+      // the spending cap's words are the runner's own; anything else may be a provider's, so only plain words
+      now.textContent = e.error ? `Stopped: ${e.termination === 'budget_stop' ? e.error : `${plainError(e.error) || 'its provider stopped answering'}.`}` : 'Finished.';
       result.hidden = false;
       result.replaceChildren(
         endMark(details.items || e.passed ? endOf(rightResult(details), e.passed) : 'none'),
@@ -3225,7 +3226,7 @@ function raceOutcome({ a, b, winner, A, B }) {
 // A race with a side that was never played (its provider refused the key, the account is out of credit, the
 // runner's cap was reached), or that its provider or its budget cut off, cannot be judged: the engine leaves
 // the pair out of every count, and so does the record (ledger/bridges/gladiator.py, EXCLUDED). Returns the sides
-// it happened to, each with how it ended and what the runner was told, or null when both attempts were played out.
+// it happened to, each with how it ended and what the runner was told (shown only through plainError), or null when both attempts were played out.
 function notJudged(x) {
   const out = [];
   for (const [s, model] of [['a', x.a], ['b', x.b]]) {
@@ -3235,8 +3236,32 @@ function notJudged(x) {
   return out.length ? out : null;
 }
 const NOT_JUDGED_WORDS = { not_run: 'was not run', provider_error: 'was cut off: its provider stopped answering', budget_stop: 'was cut off by the spending cap' };
+const CUT_SHORT = { not_run: 'was not run', provider_error: 'was cut off' };
 
-// The box under a race that could not be judged: who was not played and why, in the provider's own words, and
+// Why a provider failed, in plain words, from the kind of failure and its HTTP status alone; null when the text
+// names neither. A record made before the runner stopped copying a provider's own message can still hold it
+// (an organisation id, account or quota details, links to billing pages), so that text is never shown.
+function plainError(text) {
+  const t = String(text || '');
+  const status = Number((t.match(/HTTP (\d{3})/) || [])[1]) || null;
+  if (/out of credit|insufficient_quota|credit balance|insufficient credits/i.test(t) || status === 402) return 'its provider said the account is out of credit';
+  if (status === 429 || /rate limit/i.test(t)) return 'its provider rate limited it';
+  if (status === 401 || status === 403 || /did not accept|AuthenticationError|PermissionDenied/.test(t)) return 'its provider did not accept the key';
+  if (status === 404 || /does not offer this model|NotFoundError/.test(t)) return 'its provider does not offer this model';
+  if (status >= 500) return 'its provider was unavailable';
+  if (/timed out|timeout/i.test(t)) return 'its provider timed out';
+  if (/could not be reached|connection error/i.test(t)) return 'its provider could not be reached';
+  if (status) return 'its provider refused the request';
+  return null;
+}
+
+// One line on how a side ended, for a side that could not be judged.
+function cutShortWords(s) {
+  const why = s.ending === 'budget_stop' ? null : plainError(s.error);
+  return why && CUT_SHORT[s.ending] ? `${CUT_SHORT[s.ending]}: ${why}` : NOT_JUDGED_WORDS[s.ending] || 'did not finish';
+}
+
+// The box under a race that could not be judged: who was not played and why, in plain words (never the provider's), and
 // that nothing is counted. On a runner the visitor started themselves, with their own key, the usual causes are
 // named, because the key is the first thing to look at.
 function notJudgedBox(x, sides, own) {
@@ -3247,7 +3272,7 @@ function notJudgedBox(x, sides, own) {
     { class: 'band stop', id: 'live-outcome', 'data-kind': 'not-judged' },
     el('p', { class: 'band-kind' }, 'This live race'),
     el('p', { class: 'headline' }, both && refused ? 'Not played' : 'Could not be judged'),
-    sides.map((s) => el('p', null, el('strong', null, shortName(s.model)), ` ${NOT_JUDGED_WORDS[s.ending] || 'did not finish'}.`, s.error ? ` The runner was told: ${s.error}` : '')),
+    sides.map((s) => el('p', null, el('strong', null, shortName(s.model)), ` ${cutShortWords(s)}.`)),
     el(
       'p',
       { class: 'small' },
