@@ -2653,27 +2653,25 @@ async function drawLive(v) {
       let text = batchReport(batch, offered.name || task, right);
       window.ledgerDemo.lastLiveReport = text;
       unsavedLive = true;
-      batchBox.replaceChildren(
-        batchBand(batch),
-        ...batchTable(batch, right),
-        el(
-          'p',
-          null,
-          el(
-            'button',
-            {
-              type: 'button',
-              id: 'download-batch',
-              class: 'quiet small',
-              onclick: () => {
-                download(text, 'live-batch-report.md');
-                unsavedLive = false;
-              },
-            },
-            'Download the batch report',
-          ),
-        ),
+      const batchButton = el(
+        'button',
+        {
+          type: 'button',
+          id: 'download-batch',
+          onclick: () => {
+            download(text, 'live-batch-report.md');
+            unsavedLive = false;
+          },
+        },
+        'Batch report',
       );
+      batchBox.replaceChildren(batchBand(batch), ...batchTable(batch, right));
+      // with the reports under the result once there is one (owner, 2026-11-29); in the batch box otherwise
+      if (!showReports(batchButton)) {
+        batchButton.classList.add('quiet', 'small');
+        batchButton.textContent = 'Download the batch report';
+        batchBox.append(el('p', null, batchButton));
+      }
       follow(batchBox.firstElementChild, 'nearest');
       const became = el('p', { class: 'note', id: 'batch-joined', role: 'status', 'aria-live': 'polite' });
       batchBox.append(became);
@@ -2776,22 +2774,24 @@ async function drawLive(v) {
       const liveText = liveReport(record, a, b, task, r);
       window.ledgerDemo.lastLiveReport = liveText;
       unsavedLive = true;
-      say.append(
-        ' ',
-        el(
-          'button',
-          {
-            type: 'button',
-            id: 'download-live',
-            class: 'quiet small',
-            onclick: () => {
-              download(liveText, 'live-race-report.md');
-              unsavedLive = false;
-            },
+      const liveButton = el(
+        'button',
+        {
+          type: 'button',
+          id: 'download-live',
+          onclick: () => {
+            download(liveText, 'live-race-report.md');
+            unsavedLive = false;
           },
-          'Download the live race report',
-        ),
+        },
+        'Live race report',
       );
+      // with the reports under the result once there is one (owner, 2026-11-29); beside the result otherwise
+      if (!showReports(liveButton)) {
+        liveButton.classList.add('quiet', 'small');
+        liveButton.textContent = 'Download the live race report';
+        say.append(' ', liveButton);
+      }
       // written up below from its own sealed record; it joins the graph and the pair's live history there
       mine.set(facts.run_id, facts);
       await join(facts.run_id, became, null, true);
@@ -3931,7 +3931,7 @@ function drawVerdict(spec, v) {
     ),
     el(
       'div',
-      { class: 'actions' },
+      { class: 'actions', id: 'report-actions' },
       el('button', { type: 'button', id: 'download-spec', onclick: () => download(markdown, 'spec.md') }, 'Spec (build plan)'),
       el('button', { type: 'button', id: 'download-cost', onclick: () => download(costText, 'cost-breakdown.md') }, 'Cost breakdown'),
       el('button', { type: 'button', id: 'download-evidence', onclick: () => download(evidenceText, 'evidence-report.md') }, 'Evidence report'),
@@ -3946,14 +3946,35 @@ function drawVerdict(spec, v) {
     ),
     el(
       'p',
-      { class: 'note' },
+      { class: 'note', id: 'report-note' },
       'Three documents for this pair, each the same Markdown the ledger command line writes: the spec (what to build; the ' +
         'same content as data is its own file, for a program to read), the cost breakdown (per attempt, per right result, per clean run, per 1,000 runs, ' +
         'scenario by scenario) and the evidence report (fit, every fault with its count, every scenario and its sealed record).',
     ),
     ),
+    // the reports, in a section of their own under the folds once a race here has finished (showReports)
+    el('section', { class: 'reports', id: 'reports', hidden: true, 'aria-label': 'Reports' }, el('h3', null, 'Reports')),
   ];
   $('verdict-body').replaceChildren(panes(top, fight.graphs, bottom));
+}
+
+// Once a live race or batch has finished, its report and the pair's three reports stand in a section of their own
+// under the folds, not inside the evidence fold (owner, 2026-11-29: "the report buttons are buried"). Before any
+// race they stay in the evidence fold, so a visitor who needs no race still has them. Returns false where the
+// result has no such section (a pair with no record yet), and the caller keeps its button beside the result.
+function showReports(raceButton) {
+  const section = $('reports');
+  if (!section) return false;
+  const actions = $('report-actions');
+  const note = $('report-note');
+  if (!actions) return false;
+  if (!section.contains(actions)) section.append(actions, note);
+  for (const old of section.querySelectorAll('#download-live, #download-batch')) old.remove(); // the latest race's report only
+  actions.prepend(raceButton);
+  const more = document.querySelector('#evidence-fold .fold-more');
+  if (more) more.textContent = ': the sealed match records (the reports are just below)';
+  section.hidden = false;
+  return true;
 }
 
 // One of the two sections under the race, folded under a labelled header and closed until a visitor opens it
