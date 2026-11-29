@@ -1219,20 +1219,22 @@ async function main() {
         // what is left has moved with the race
         await own.waitForFunction(() => document.getElementById('live-budget').innerText.includes('$4.99 more at most'), null, { timeout: 8000 }).catch(() => problems.push('what the own runner has left to spend was not read again after the race'));
         // The provider refuses the key (mistyped, no credit, or not allowed this model): neither model is run.
-        // That is not a result. The page says the race was not played, gives the provider's words, says nothing
-        // is counted, and on an own runner says what to check. It never words it as two wrong results.
+        // That is not a result. The page says the race was not played and why in plain words, never the provider's
+        // own (they can carry account details and links), says nothing is counted, and on an own runner says what
+        // to check. It never words it as two wrong results.
         runner.refuse = "anthropic AuthenticationError: Error code: 401 - {'type': 'error', 'error': {'type': 'authentication_error', 'message': 'invalid x-api-key'}}";
         await own.locator('#live-go').click();
         await own.waitForSelector('#live-outcome[data-kind="not-judged"]', { timeout: 10000 }).catch(() => problems.push('a race the provider refused is not shown as a race that could not be judged'));
         const refusedBox = await own.locator('#live-outcome').innerText().catch(() => '');
-        for (const part of ['Not played', 'was not run', 'invalid x-api-key', 'counts for nothing', '.env']) {
+        for (const part of ['Not played', 'was not run: its provider did not accept the key', 'counts for nothing', '.env']) {
           if (!refusedBox.includes(part)) problems.push(`the box of a refused race lacks ${JSON.stringify(part)}: ${JSON.stringify(refusedBox.slice(0, 400))}`);
         }
         for (const part of ['right result', 'unusual for it', 'won']) if (refusedBox.includes(part)) problems.push(`a race that was not played is worded as a result (${JSON.stringify(part)})`);
+        for (const part of ['invalid x-api-key', 'authentication_error', 'runner was told']) if (refusedBox.includes(part)) problems.push(`the box of a refused race repeats the provider's own words (${JSON.stringify(part)})`);
         const refusedSaid = await own.locator('#live-result').innerText();
         if (!refusedSaid.includes('could not be judged')) problems.push(`the line under a refused race does not say it could not be judged: ${JSON.stringify(refusedSaid)}`);
         if (/other conditions|had no winner/.test(refusedSaid)) problems.push(`the line under a refused race gives another reason: ${JSON.stringify(refusedSaid)}`);
-        if ((await own.locator('#live-stage .lane .now').allInnerTexts()).filter((t) => t.includes('invalid x-api-key')).length !== 2) problems.push('the lanes of a refused race do not both show what the provider said');
+        if ((await own.locator('#live-stage .lane .now').allInnerTexts()).filter((t) => t.includes('did not accept the key') && !t.includes('invalid x-api-key')).length !== 2) problems.push('the lanes of a refused race do not both say plainly why it stopped');
         runner.refuse = null;
         await own.context().close();
         runner.own = false;
