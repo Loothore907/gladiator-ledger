@@ -475,7 +475,7 @@ async function main() {
     const squares = await page.locator('#pair-graph button.gdot').count();
     if (!squares) problems.push('the graph has no scenario to open');
     else {
-      const square = page.locator('#pair-graph button.gdot').first();
+      const square = page.locator('#pair-graph button.gdot[data-scenario="1"]'); // the first scenario (its row stands last: newest first)
       const label = await square.getAttribute('title');
       await square.click();
       const opened = await page.waitForSelector('#race-end', { timeout: 10000 }).then(() => true, () => false);
@@ -681,6 +681,9 @@ async function main() {
         await page.waitForTimeout(200);
         const opened = await page.evaluate(() => ['blueprint-fold', 'evidence-fold'].map((id) => document.getElementById(id)?.open));
         if (opened.some((x) => x !== true)) problems.push(`clicking the fold headers did not open them: ${JSON.stringify(opened)}`);
+        // (back to where the layout checks below start: clicking the headers scrolled the window down to them)
+        await page.locator('#h-verdict').scrollIntoViewIfNeeded();
+        await page.waitForTimeout(300);
       }
       // Step 3 stands in two panes on a wide window (this one is 1280 wide): the answer, the race and the reports
       // on the left, the Relate graph on the right, which stays in view while the left is read down to its end.
