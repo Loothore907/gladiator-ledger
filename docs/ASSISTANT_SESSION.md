@@ -65,8 +65,8 @@ DeepSeek V4.1 Flash, an open-weights model, has by far the most evidence behind 
 > "Use anthropic:claude-haiku-5-5: both are fit for this task and it did it better."
 
 - **Head to head:** 78 pairs on the same generated worlds. Haiku won 67, DeepSeek 11, none tied.
-- **How the pairs were decided:** both got the right result every time, so 47 pairs were decided on process
-  (only one model followed the steps the test asks for) and 31 on efficiency.
+- **How the pairs were decided:** both got the right result in every one of the 78 pairs, so 47 were decided on
+  process (only one model followed the steps the test asks for) and 31 on efficiency.
 - **Clean runs:** Haiku 66 of 78, DeepSeek 21 of 78.
 - **Cost per attempt:** Haiku $0.0043, DeepSeek $0.0056.
 
@@ -121,7 +121,7 @@ It goes on with the job and the rules as tested, and the sealed match records be
 
 ## What this shows
 
-Eight calls, no key, and every number traced to sealed matches in the graph. The assistant did not need to know
+Eight calls, no key, and every count traced to sealed matches in the graph. The assistant did not need to know
 Cypher or the schema: the tools hold the graph questions, and `read_graph` is there for anything they do not
 cover. The answer also moved twice, once for an unattended business and once for the person's own standard,
 with the same 78 pairs behind it.
