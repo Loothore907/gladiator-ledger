@@ -58,8 +58,9 @@ it. There are two ways, and they run the same engine on the same tests.
   keys in that browser tab only (its session storage): a reload keeps them, closing the tab or the browser
   forgets them, and **Forget my keys** clears them at once. If you can, use a key with a small spending limit
   and delete it afterwards.
-- **What it costs.** The page says before you press: at most $0.40 for a race between small models, at most
-  $1.00 for one with a mid-tier model in it. Two small models have cost about a cent, Haiku 5.5 against
+- **What it costs.** The page says before you press: at most $0.40 for a race between small models, at most $1.00 for
+  one with a mid-tier model in it. A race between two small models has cost from under a cent (Haiku 5.5 against GPT-6
+  Luna) to about six cents (the two Gemini Flash-Lites, or a pair with Qwen 3.8 27B) on average, and Haiku 5.5 against
   Sonnet 5.5 about six. One visitor can start 12 races an hour.
 - **What happens to the result.** It is sealed, joins the public record seconds later like any other race on
   that runner, and is marked as paid for by its visitor.
@@ -121,10 +122,11 @@ new world step by step, then says whether the result was in line with the record
 ends it is in the graph: one more cell in the evidence, its world drawn under the rows, and the verdict read again
 with it.
 
-- **What it costs.** A race between two of the small models has cost about one cent on the matches on file, and
-  one with Claude Sonnet 5.5 in it about six. The runner sets limits before anything starts, and the page shows
-  them beside the button: at most $0.25 for a race between small models, $1.00 for one with a mid-tier model
-  in it (the `--track` budget), and $5.00 in all, after which it starts nothing more.
+- **What it costs.** On the matches on file a race between two of the small models has cost from under a cent (Claude
+  Haiku 5.5 against GPT-6 Luna) to about six cents (the two Gemini Flash-Lites, or a pair with Qwen 3.8 27B) on
+  average, and one with Claude Sonnet 5.5 in it about six. The runner sets limits before anything starts, and the page
+  shows them beside the button: at most $0.25 for a race between small models, $1.00 for one with a mid-tier model in
+  it (the `--track` budget), and $5.00 in all, after which it starts nothing more.
 - **Where the key goes.** It stays in `.env` on your machine and is sent to its own provider by the runner, and
   nowhere else. Ledger never sees it: the page and the record service hold no key and ask the runner for a race.
 - **Nothing is published.** The race is filed on your machine (`gladiator-core/race_state/`, and Ledger's copy
