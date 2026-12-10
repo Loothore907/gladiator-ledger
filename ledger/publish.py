@@ -11,13 +11,25 @@ which items were traps. It is published with a FINISHED match so anyone can chec
   - only when it matches the fingerprint its public record carries (`operator_sha256`). A private half that does
     not match is refused together with its record.
 A record whose own seal does not match is refused. Copying the same file again changes nothing.
+
+A record's run id names the folder it is copied to, and a test's id and version name its validation file. A seal
+says a record was not changed after it was sealed, not who sealed it, so these names are checked for their shape
+before they reach a path or an address: a run id is Gladiator's own (date, time, six hex digits), and a record
+or validation named any other way is refused.
 """
 
 import json
 import shutil
 from pathlib import Path
 
-from ledger.bridges.gladiator import fresh_worlds_only, private_half_matches, seal_ok
+from ledger.bridges.gladiator import (
+    CHALLENGE_ID,
+    CHALLENGE_VERSION,
+    fresh_worlds_only,
+    private_half_matches,
+    run_id_ok,
+    seal_ok,
+)
 
 
 def _sealed(path: Path) -> dict | None:
@@ -44,7 +56,10 @@ def import_records(src: Path, dest: Path, private: bool = True) -> dict:
         if record is None:
             refused.append(str(path))
             continue
-        run_id = record["body"]["run_id"]
+        run_id = record["body"].get("run_id")
+        if not run_id_ok(run_id):
+            refused.append(f"{path} (its run id is not in Gladiator's form)")
+            continue
         private_src = path.with_name("operator.json")
         publish_private = private and private_src.exists()
         if publish_private and not fresh_worlds_only(record):
@@ -80,7 +95,8 @@ def fetch_live(runner: str, into: Path) -> dict:
     `into/<run_id>/record.json`, ready for import_records. Batches of one model against itself come too: the
     loader keeps them apart as consistency checks, never as matches. Each finished race's answer key comes with
     it where the runner hands one out (`/records/<run_id>/operator`: fresh worlds only; owner, 2026-11-27), into
-    `into/<run_id>/operator.json`; import_records then applies its own two rules to it like to any other."""
+    `into/<run_id>/operator.json`; import_records then applies its own two rules to it like to any other.
+    A run id on the runner's list that is not in Gladiator's form is not fetched, and is listed as refused."""
     import urllib.error
     import urllib.request
 
@@ -90,7 +106,9 @@ def fetch_live(runner: str, into: Path) -> dict:
             return json.loads(reply.read().decode("utf-8"))
 
     listed = get("/races")
-    wanted = [r["run_id"] for r in listed.get("races", [])] + [b["run_id"] for b in listed.get("batches", [])]
+    named = [x.get("run_id") for x in [*(listed.get("races") or []), *(listed.get("batches") or [])]]
+    wanted = [run_id for run_id in named if run_id_ok(run_id)]
+    refused = [str(run_id)[:40] for run_id in named if not run_id_ok(run_id)]
     fetched, keys = [], []
     for run_id in wanted:
         target = Path(into) / run_id / "record.json"
@@ -103,7 +121,7 @@ def fetch_live(runner: str, into: Path) -> dict:
             continue  # not handed out (a fixed test, or a runner from before 2026-11-27): the record stands alone
         target.with_name("operator.json").write_text(json.dumps(key, indent=1, ensure_ascii=False), encoding="utf-8")
         keys.append(run_id)
-    return {"fetched": fetched, "answer_keys": keys}
+    return {"fetched": fetched, "answer_keys": keys, "refused": refused}
 
 
 def verify(dest: Path) -> dict:
@@ -138,7 +156,11 @@ def import_validations(src: Path, dest: Path) -> dict:
         if record is None or record["body"].get("kind") != "validation":
             refused.append(str(path))
             continue
-        ch = record["body"]["challenge"]
+        ch = record["body"].get("challenge")
+        named = isinstance(ch, dict) and isinstance(ch.get("id"), str) and isinstance(ch.get("version"), str)
+        if not named or not CHALLENGE_ID.fullmatch(ch["id"]) or not CHALLENGE_VERSION.fullmatch(ch["version"]):
+            refused.append(f"{path} (its test id or version is not a name)")
+            continue
         target = Path(dest) / f"{ch['id']}@{ch['version']}.json"
         if _copy(path, target):
             copied.append(f"{ch['id']}@{ch['version']}")
