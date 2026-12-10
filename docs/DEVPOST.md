@@ -146,7 +146,7 @@ Any one key is enough. An OpenRouter key shows the most: the record already hold
 four models, so the race joins one (the README says what the record holds for each key's pairs).
 
 On the page: pick a workflow, two models marked "can race live", and press "Race them live". A race between two
-small models has cost about one cent; the runner will not spend more than $0.25 on a race between small models,
+small models has cost from under a cent to about six cents, depending on the pair; the runner will not spend more than $0.25 on a race between small models,
 $1.00 on one with a mid-tier model in it, or $5.00 in all. The key
 stays on your machine and goes only to its own provider.
 
