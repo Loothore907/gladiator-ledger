@@ -1,5 +1,7 @@
 """What search engines and link previews read about the hosted page (site/, at https://ledger.gladiatorbench.com/):
-the head's tags, the structured data, robots.txt and sitemap.xml. The page's answers are checked by site/check.cjs."""
+the head's tags, the structured data, robots.txt and sitemap.xml. And what the browser is told the page may load
+and contact (its content policy). The page's answers, and that the policy is enforced, are checked by
+site/check.cjs."""
 
 import json
 import re
@@ -15,11 +17,19 @@ class Head(HTMLParser):
     def __init__(self):
         super().__init__()
         self.meta, self.canonical, self.data, self._in_data = {}, None, [], False
+        self.equiv, self.inline = {}, []  # http-equiv tags; and anything a content policy refuses to run or apply
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         if tag == "meta" and (attrs.get("name") or attrs.get("property")):
             self.meta[attrs.get("name") or attrs["property"]] = attrs.get("content") or ""
+        if tag == "meta" and attrs.get("http-equiv"):
+            self.equiv[attrs["http-equiv"].lower()] = attrs.get("content") or ""
+        self.inline += [f"<{tag} {name}>" for name in attrs if name == "style" or name.startswith("on")]
+        if tag == "script" and not attrs.get("src") and attrs.get("type") != "application/ld+json":
+            self.inline.append("<script> with its code in the page")
+        if tag == "style":
+            self.inline.append("<style>")
         if tag == "link" and attrs.get("rel") == "canonical":
             self.canonical = attrs.get("href")
         if tag == "script" and attrs.get("type") == "application/ld+json":
@@ -97,3 +107,36 @@ def test_the_wordmark_is_the_site_and_the_label_is_the_part():
     assert re.findall(r'<a class="brand"[^>]*>.*?</svg>([^<]*)</a>', page, re.DOTALL) == ["Gladiator Bench"]
     assert '<p class="eyebrow">Ledger</p>' in page
     assert "Gladiator Ledger" not in page
+
+
+def policy() -> dict[str, list[str]]:
+    parts = (part.split() for part in head().equiv["content-security-policy"].split(";"))
+    return {part[0]: part[1:] for part in parts if part}
+
+
+def test_the_content_policy_starts_from_nothing_and_names_only_what_the_page_uses():
+    named = policy()
+    assert named["default-src"] == ["'none'"]
+    assert named["script-src"] == ["'self'", "'wasm-unsafe-eval'"]  # its own scripts, and the database (WebAssembly)
+    assert named["style-src"] == named["font-src"] == named["worker-src"] == ["'self'"]
+    assert named["img-src"] == ["'self'", "data:"]  # the icon is written into the head
+    assert named["base-uri"] == named["form-action"] == ["'none'"]
+    for name, sources in named.items():
+        assert not {"'unsafe-inline'", "'unsafe-eval'", "*", "https:", "http:", "blob:"} & set(sources), name
+
+
+def test_the_content_policy_lets_the_page_reach_the_services_it_is_published_with_and_no_other_site():
+    # A runner or live record named in data/live.json and missing here could not be reached from the page at
+    # all, and the page would only say it does not answer. Beside them: a service on the visitor's own machine.
+    live = json.loads((SITE / "data" / "live.json").read_text(encoding="utf-8"))
+    published = {live[service].rstrip("/") for service in ("runner", "record") if live.get(service)}
+    assert published, "data/live.json names no runner and no live record"
+    assert all(re.fullmatch(r"https://[a-z0-9.-]+", address) for address in published), published
+    assert set(policy()["connect-src"]) == {"'self'", *published, "http://localhost:*", "http://127.0.0.1:*"}
+
+
+def test_the_page_itself_holds_nothing_its_content_policy_refuses():
+    # an inline script, a style attribute, a <style> or an onclick= in index.html would simply not work
+    assert head().inline == []
+    text = (SITE / "index.html").read_text(encoding="utf-8")
+    assert text.index("Content-Security-Policy") < min(text.index("<script"), text.index("<link"))
