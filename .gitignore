@@ -1,4 +1,7 @@
 .venv/
+# A file of API keys is never committed. Ledger holds no key; a runner started beside it reads its own.
+.env
+.env.*
 __pycache__/
 *.pyc
 .pytest_cache/
