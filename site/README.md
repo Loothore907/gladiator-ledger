@@ -77,6 +77,18 @@ ends, the page asks again, loads the race and reads the verdict again, leaving t
 reads of public records, and every question is still answered in the tab. With no live record, or one that does
 not answer, the page is this folder's copy, and it says which.
 
+**What the page may load and contact.** `index.html` carries a Content-Security-Policy (a `<meta>` tag, the
+first thing in the head after the character set, because GitHub Pages sends no headers of our choosing). It
+starts from nothing and names what the page uses: its own scripts, styles, fonts and pictures, WebAssembly for
+the graph database, and for live races and the live record the two addresses in `data/live.json` and a service
+on the visitor's own machine (`localhost`, `127.0.0.1`). No script from another site or written into the page
+runs, text is never run as code, and no form is sent anywhere. So the page's own code sets a style on the
+element (`fill` in `app.js`), never as an attribute, and `index.html` holds no inline script, style or
+`onclick=`. A copy published with another runner or live record adds its address to `connect-src`;
+`tests/test_page_head.py` fails when `data/live.json` and the policy disagree, and `site/check.cjs` checks in a
+real browser that the policy is enforced and refuses nothing the page does. A `<meta>` policy cannot say who
+may frame the page (`frame-ancestors` is a header only).
+
 ## Files
 
 | File | What it is |

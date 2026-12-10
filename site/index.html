@@ -2,6 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- What the browser lets this page load and contact, and nothing else: its own files (scripts, styles, fonts,
+     pictures), the graph database it runs in the tab (WebAssembly), and, for live races and the live record,
+     the two published services and a runner or live record on the visitor's own machine. No script from
+     another site or written into the page runs, nothing is framed in, and no form is sent anywhere. A copy
+     published with another runner or record in data/live.json adds its address to connect-src here
+     (tests/test_page_head.py holds the two together). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://race.gladiatorbench.com https://record.gladiatorbench.com http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ledger · Gladiator Bench</title>
 <meta name="description" content="Pick a workflow and two AI models. Ledger shows which did that task better in head-to-head matches, how sure that is, and what to build.">

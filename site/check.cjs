@@ -197,8 +197,74 @@ async function main() {
   const server = await serve();
   const origin = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch();
+  // Every page this check opens is watched for anything the page's content policy (index.html) refused: the
+  // policy must let through all that the page does, in every part of the check, live races included.
+  // (Playwright opens a page through newContext, so that is the one place to watch from; each page once.)
+  const watched = new WeakSet();
+  const refusedByPolicy = (opened) => {
+    if (watched.has(opened)) return;
+    watched.add(opened);
+    opened.on('console', (m) => /Content Security Policy/i.test(m.text()) && problems.push(`the page's content policy refused something the page does: ${m.text().slice(0, 300)}`));
+  };
+  const rawContext = browser.newContext.bind(browser);
+  browser.newContext = async (...options) => {
+    const context = await rawContext(...options);
+    context.on('page', refusedByPolicy);
+    return context;
+  };
   let requests = 0;
   try {
+    // The policy is there, and the browser enforces it: a script written into the page or brought from another
+    // site does not run, text is never run as code, a style attribute is not applied, and nothing can be sent
+    // to an address the policy does not name. (On a page of its own: each of these is refused on purpose.)
+    {
+      const unwatched = await rawContext();
+      const guarded = await unwatched.newPage();
+      await guarded.goto(`${origin}${BASE}`);
+      await guarded.evaluate(() => window.ledgerDemo.ready());
+      const policy = await guarded.evaluate(async () => {
+        const meta = document.querySelector('meta[http-equiv="Content-Security-Policy"]');
+        const refused = [];
+        document.addEventListener('securitypolicyviolation', (e) => refused.push(e.effectiveDirective));
+        const inline = document.createElement('script');
+        inline.textContent = 'window.__written = true';
+        document.head.append(inline);
+        const foreign = document.createElement('script');
+        foreign.src = 'https://elsewhere.example/script.js';
+        document.head.append(foreign);
+        const styled = document.createElement('p');
+        styled.setAttribute('style', 'color: rgb(1, 2, 3)');
+        document.body.append(styled);
+        let sent = true;
+        await fetch('https://elsewhere.example/', { method: 'POST', body: 'x' }).catch(() => (sent = false));
+        // asked in a turn of the page's own: the browser lets text through in the turn a debugger started
+        await new Promise((done) => setTimeout(done, 50));
+        let evaluated = true;
+        try {
+          new Function('return 1')();
+        } catch {
+          evaluated = false;
+        }
+        setTimeout('window.__timed = true', 0);
+        await new Promise((done) => setTimeout(done, 300));
+        return { content: meta ? meta.content : null, first: meta ? !meta.previousElementSibling || meta.previousElementSibling.matches('meta[charset]') : false, written: Boolean(window.__written), timed: Boolean(window.__timed), styled: getComputedStyle(styled).color === 'rgb(1, 2, 3)', sent, evaluated, refused };
+      });
+      if (!policy.content) problems.push('the page has no content policy (a Content-Security-Policy meta tag in index.html)');
+      else {
+        if (!policy.first) problems.push('the content policy is not at the top of the head: what comes before it is not covered');
+        // what the policy names: nothing by default, no inline or evaluated code, no whole scheme and no "any site"
+        const named = Object.fromEntries(policy.content.split(';').map((part) => part.trim().split(/\s+/)).filter(([name]) => name).map(([name, ...sources]) => [name, sources]));
+        const loose = Object.entries(named).flatMap(([name, sources]) => sources.filter((source) => ["'unsafe-inline'", "'unsafe-eval'", '*', 'https:', 'http:', 'blob:'].includes(source) || (source === 'data:' && name !== 'img-src')).map((source) => `${name} ${source}`));
+        if ((named['default-src'] || []).join(' ') !== "'none'") problems.push(`the content policy does not start from nothing (default-src 'none'): ${policy.content}`);
+        if (loose.length) problems.push(`the content policy is wider than the page needs: ${loose.join(', ')}`);
+        if (policy.written) problems.push('a script written into the page ran: the content policy does not stop it');
+        if (policy.evaluated || policy.timed) problems.push('text was run as code: the content policy does not stop it');
+        if (policy.styled) problems.push('a style attribute was applied: the content policy does not stop it');
+        if (policy.sent) problems.push('the page could send a request to an address its content policy does not name');
+        for (const directive of ['script-src-elem', 'script-src', 'style-src-attr', 'connect-src']) if (!policy.refused.includes(directive)) problems.push(`the browser reported no refusal under ${directive}: is the policy enforced?`);
+      }
+      await unwatched.close();
+    }
     const page = await browser.newPage();
     page.on('console', (m) => m.type() === 'error' && problems.push(`console error: ${m.text()}`));
     page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
