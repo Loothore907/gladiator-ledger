@@ -66,6 +66,9 @@ The record grows as live races are imported, so the counts, and in time the answ
 unforgivable for you ("it must never act before reading") and the answer should change: on the refund queue it
 becomes "neither is fit".
 
+For one session laid out call by call, with what each tool returned, see
+[ASSISTANT_SESSION.md](ASSISTANT_SESSION.md).
+
 ## What the assistant can and cannot do
 - It can: find the closest tested workflow, list who has played it, suggest opponents, give a verdict, write the
   spec, and read the graph with its own read-only Cypher.
