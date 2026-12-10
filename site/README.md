@@ -32,7 +32,10 @@ any other fault.
 **Live races.** The data is every finished, sealed match on file. The page can also ask a Gladiator race runner
 for one fresh scenario (or a batch of them) and show it as it happens: open it with `?runner=<address>` for a
 runner on your own machine (`uv run ledger serve --page` serves this folder beside the live record and prints
-that address), or set the address in `data/live.json`. With no runner it says a live race runs on your own
+that address), or set the address in `data/live.json`. An address in the page's own address (`?runner=`,
+`?record=`) is used only when it is on the visitor's own machine (`localhost` or `127.0.0.1`), because anyone can
+write a link: any other is left unused and the page says so at the top (`ownAddress` in `app.js`). A copy of the
+page published elsewhere names its runner and live record in `data/live.json`. With no runner it says a live race runs on your own
 machine with your own API key, and where the two commands are; a hosted runner is by invitation. A live result is shown with its sealed record at once, beside the recorded
 evidence. It counts in the verdict once its record has been imported (`ledger import --runner`, which the
 `Import live races` workflow runs) and this folder's data has been rebuilt from it.
@@ -63,6 +66,8 @@ the address (`?runner=`, which pays with the key it holds), the box is not shown
 
 **No sign-in button.** The page has no sign-in button or code box (owner, 2026-11-28). An invitation link
 (`?invite=...`) still signs a browser in for the hosted runner's own budgets, for the project's own testing.
+The sign-in a browser keeps goes back only to the runner that gave it: the published runner's is read only while
+the page is using the published runner, and a runner named in the address keeps its own under its own name.
 
 **Site navigation.** The top bar is the same on every Gladiator Bench address (gladiator-core
 `design/DESIGN.md`, "Site navigation"): the brand and Home go to gladiatorbench.com, then Ledger (marked as the

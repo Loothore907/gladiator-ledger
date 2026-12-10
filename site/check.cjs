@@ -1544,6 +1544,57 @@ async function main() {
       if (!kept.includes('First draft from') || !kept.includes('it chose')) problems.push(`the live history on the next visit does not carry the write-ups: ${JSON.stringify(kept.slice(0, 300))}`);
       if ((await back.locator('#pair-graph .gdot.live').count()) < 1) problems.push('earlier live races are not drawn in the graph on the next visit');
       await context.close();
+
+      // A link to the page can be written by anyone. A sign-in this browser keeps goes back only to the runner
+      // that gave it, and a runner or a live record named in a link is used only on the visitor's own machine.
+      server.live = { runner: runnerUrl };
+      const second = await fakeRunner([pair.a, pair.b], NEWCOMER); // another runner on this machine, with invitations of its own
+      const secondUrl = `http://127.0.0.1:${second.address().port}`;
+      try {
+        const guarded = await browser.newContext();
+        const reached = []; // every request to anything but this page and the two stand-in runners
+        await guarded.route((url) => ![origin, runnerUrl, secondUrl].some((ours) => url.href.startsWith(ours)), (route) => (reached.push(route.request().url()), route.abort()));
+        const signed = await guarded.newPage();
+        signed.on('pageerror', (e) => problems.push(`guarded page error: ${e.message}`));
+        await signed.goto(`${origin}${BASE}?invite=judge-invite`);
+        await signed.waitForFunction(() => document.getElementById('live-banner').innerText.includes('signed in for live races'), null, { timeout: 15000 }).catch(() => problems.push('an invitation link did not sign the visitor in with the published runner'));
+        // the same browser, sent by a link to another runner on this machine: that runner is used, and is not
+        // sent the sign-in the published runner gave
+        runner.signins = [];
+        await signed.goto(`${origin}${BASE}?runner=${encodeURIComponent(secondUrl)}`);
+        await pickPair(signed);
+        await signed.waitForSelector('#live-soon', { timeout: 8000 }).catch(() => problems.push('a runner named in a link was given the sign-in of the published runner, or the page did not say live races are closed'));
+        if (!second.calls) problems.push('a runner on this machine named in a link was not used');
+        if ((second.signins || []).length) problems.push(`the sign-in of the published runner was sent to a runner named in a link: ${JSON.stringify(second.signins)}`);
+        if (runner.signins.length) problems.push('the published runner was asked to sign in a page that is using another runner');
+        // a link that names a runner and a live record elsewhere: neither is contacted, the page says so at the
+        // top, and it is the published page, on which the visitor is still signed in
+        const [callsBefore, secondBefore] = [runner.calls, second.calls];
+        for (const [named, said] of [[`runner=${encodeURIComponent('https://runner.elsewhere.example')}&record=${encodeURIComponent('https://record.elsewhere.example/')}`, 'a race runner and a live record'], [`runner=${encodeURIComponent('http://localhost.elsewhere.example:8787')}`, 'a race runner'], [`record=${encodeURIComponent('//127.0.0.1@record.elsewhere.example')}`, 'a live record'], [`runner=${encodeURIComponent('javascript:alert(1)')}`, 'a race runner'], [`runner=${encodeURIComponent('http://[::1]:8787')}`, 'a race runner']]) {
+          await signed.goto(`${origin}${BASE}?${named}`);
+          await signed.waitForFunction(() => document.getElementById('live-banner').innerText.includes('signed in for live races'), null, { timeout: 15000 }).catch(() => problems.push(`with ${named} in the link, the page is not the published page, signed in as before`));
+          const banner = await signed.locator('#live-banner').innerText();
+          if (!banner.includes('left unused') || !banner.includes(`names ${said} at another address`)) problems.push(`with ${named} in the link, the page does not say the address was left unused: ${JSON.stringify(banner)}`);
+          if (banner.includes('elsewhere.example')) problems.push('the page repeats an address from a link it did not use');
+        }
+        if (runner.calls === callsBefore) problems.push('with an address elsewhere in the link, the published runner was not used');
+        if (second.calls !== secondBefore) problems.push('a runner on this machine was contacted by a page whose link did not name it');
+        if (reached.length) problems.push(`the page sent a request to an address named in a link, or outside this machine: ${reached.join(', ')}`);
+        // and with nobody signed in: the same link is an ordinary visit that contacts nothing at all
+        const fresh = await (await browser.newContext()).newPage();
+        const asked = [];
+        await fresh.route((url) => !url.href.startsWith(origin), (route) => (asked.push(route.request().url()), route.abort()));
+        const published = runner.calls;
+        await fresh.goto(`${origin}${BASE}?runner=${encodeURIComponent('https://runner.elsewhere.example')}`);
+        await fresh.waitForFunction(() => document.getElementById('live-banner').innerText.includes('left unused'), null, { timeout: 15000 }).catch(() => problems.push('a link naming a runner elsewhere is not said at the top of the page'));
+        await fresh.evaluate(() => window.ledgerDemo.ready());
+        if (asked.length || runner.calls !== published) problems.push(`an ordinary visit by a link naming a runner elsewhere contacted something: ${asked.join(', ') || 'the published runner'}`);
+        await fresh.context().close();
+        await guarded.close();
+      } finally {
+        second.close();
+        server.live = null;
+      }
     } finally {
       runner.close();
     }

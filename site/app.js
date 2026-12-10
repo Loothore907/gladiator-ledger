@@ -89,6 +89,31 @@ async function loadSteps(matches) {
 // carry nothing about the visitor. With no live record, or one that does not answer, the page is its shipped copy.
 
 const inAddress = new URLSearchParams(location.search);
+// A link to this page can be written by anyone, so an address it names (?runner=, ?record=) is used only when it
+// is on the visitor's own machine: localhost or 127.0.0.1. Any other is left unused, the page says so at the top,
+// and it stays the page it was published as (data/live.json names the runner and the live record of a published
+// copy). What comes back is the address as the browser reads it, with no sign-in, question or fragment.
+const OWN_MACHINE = new Set(['localhost', '127.0.0.1']);
+const notUsed = []; // what the page's address named that is not on this machine: 'runner', 'record'
+function ownAddress(name) {
+  const asked = inAddress.get(name);
+  if (!asked) return null;
+  try {
+    const url = new URL(asked);
+    if ((url.protocol === 'http:' || url.protocol === 'https:') && OWN_MACHINE.has(url.hostname)) return `${url.origin}${url.pathname.replace(/\/+$/, '')}`;
+  } catch {
+    /* not an address at all */
+  }
+  notUsed.push(name);
+  return null;
+}
+// What the top of the page says of an address it did not use, or '' when it used every one it was given.
+function notUsedNote() {
+  if (!notUsed.length) return '';
+  const what = [['runner', 'a race runner'], ['record', 'a live record']].filter(([name]) => notUsed.includes(name)).map(([, said]) => said).join(' and ');
+  return `The link you opened names ${what} at another address. This page uses ${notUsed.length === 1 ? 'one' : 'those'} named in a link only on your own machine (localhost), so ${notUsed.length === 1 ? 'it was' : 'they were'} left unused.`;
+}
+const askedRecord = ownAddress('record');
 let publishedPromise;
 // what the page was published with (data/live.json): where the race runner is, and where the live record is
 function published() {
@@ -97,7 +122,7 @@ function published() {
     .catch(() => ({}));
   return publishedPromise;
 }
-const recordAddress = async () => (inAddress.get('record') || (await published()).record || '').replace(/\/+$/, '') || null;
+const recordAddress = async () => (askedRecord || (await published()).record || '').replace(/\/+$/, '') || null;
 
 const liveRecord = { address: null, held: 0, added: [], problem: null, looked: false }; // what it has given this tab
 const fromLive = new Set(); // the records in this tab's graph that came from the live record
@@ -1759,8 +1784,9 @@ async function drawWorldGraph(v, ring = null, justRan = false) {
 
 // ---- a live race: one fresh scenario, played now by a Gladiator runner -------------------------------------------
 
-// Where a runner is, if there is one: ?runner=<address> for a runner on your own machine, else the address the
-// page was published with (site/data/live.json). No runner means no live races, and the page says so.
+// Where a runner is, if there is one: ?runner=<address> for a runner on your own machine (and only there:
+// `ownAddress`), else the address the page was published with (site/data/live.json). No runner means no live
+// races, and the page says so.
 let runnerPromise;
 let wantsRunner = false; // set when the visitor asks for live races from the page (their own keys, or an invitation link)
 let hostedRunner = false; // a runner is named for this page (published with it, or in its address)
@@ -1804,7 +1830,7 @@ const keyStore = {
 const providerOf = (model) => model.split(':')[0];
 const hasKey = (model) => Boolean(myKeys.get(providerOf(model)));
 let keysOffered = false; // the page offers the key box (published with a runner that takes visitors' keys)
-const askedRunner = new URLSearchParams(location.search).get('runner');
+const askedRunner = ownAddress('runner');
 let basePromise;
 function runnerAddress() {
   basePromise ||= (async () => askedRunner || (await published()).runner || null)();
@@ -1932,19 +1958,23 @@ async function readEvents(response, onMessage) {
 // Signing in for live races. An invitation link (?invite=...) is exchanged once with the runner for a session,
 // which this browser keeps, so nothing is typed and the invite leaves the address bar. A runner on your own
 // machine needs no sign-in. Returns { token, races_left } or null (not signed in: no button is shown at all).
+// A sign-in goes back only to the runner that gave it. The published runner's is kept under SESSION_KEY and is
+// read only while the page is using the published runner; a runner named in the address (one on this machine)
+// keeps its own under a name with its address in it. So neither is ever sent to the other.
 const SESSION_KEY = 'ledger-live-session';
+const sessionKey = () => (askedRunner ? `${SESSION_KEY}@${askedRunner}` : SESSION_KEY);
 const stored = {
   get() {
     try {
-      return localStorage.getItem(SESSION_KEY);
+      return localStorage.getItem(sessionKey());
     } catch {
       return null; // storage is blocked: the invitation link still works for this visit
     }
   },
   set(token) {
     try {
-      if (token) localStorage.setItem(SESSION_KEY, token);
-      else localStorage.removeItem(SESSION_KEY);
+      if (token) localStorage.setItem(sessionKey(), token);
+      else localStorage.removeItem(sessionKey());
     } catch {
       /* nothing to keep it in */
     }
@@ -2036,9 +2066,16 @@ function smallPrint() {
 async function announceLive() {
   const banner = $('live-banner');
   const runner = await findRunner();
+  // an address in the link that was not used is said first, whatever else there is to say
+  const left = notUsedNote();
+  if (left) {
+    banner.replaceChildren(left);
+    banner.classList.add('refused');
+    banner.hidden = false;
+  }
   if (!runner) return; // an ordinary visit: nothing to announce, nothing contacted
   const show = (text, refused = false, signedIn = false) => {
-    banner.replaceChildren(text);
+    banner.replaceChildren(left ? `${text} ${left}` : text);
     if (signedIn && runner.options.needs_code) banner.append(el('button', { type: 'button', id: 'judge-out', class: 'quiet small', onclick: signOut }, 'Sign out'));
     banner.classList.toggle('refused', refused);
     banner.hidden = false;

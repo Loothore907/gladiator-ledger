@@ -138,7 +138,10 @@ get green. Ask first before merging a PR Claude did not open, or changing repo s
   all records leaves, which is the graph the command line builds (`tests/test_live.py`). The sealed records stay
   the master copy and the git import stays, as the archive. **The page reads it** where one is published (`record`
   in `site/data/live.json`, or `?record=`): what its own copy lacks is loaded into the graph in the tab on load,
-  and a race run from the page joins as it ends and the verdict is read again. A page published before some
+  and a race run from the page joins as it ends and the verdict is read again. An address named in a link
+  (`?record=`, `?runner=`) is used only on the visitor's own machine (`localhost`, `127.0.0.1`), since anyone can
+  write a link; the sign-in a browser keeps goes back only to the runner that gave it (`ownAddress`, `stored` in
+  `site/app.js`). A page published before some
   records, reading a live record that holds them, must be exactly the page published after them
   (`site/check-live.cjs`, with the real service); with no live record the page is its shipped copy and says so.
   Host: a second small one (owner, 2026-11-26), deployed that day (1 GB, kept on through the judging days);
