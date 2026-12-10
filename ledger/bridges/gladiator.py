@@ -12,12 +12,27 @@ check a result, but it is not loaded into the graph.
 
 import hashlib
 import json
+import re
 from pathlib import Path
 
 from ledger import costs, scoring
 from ledger.bridges import Evidence
 
 NAME = "gladiator"
+
+# The one shape a run id has: Gladiator makes it from the date, the time and six hex digits. A record's id names
+# its folder here and is part of the address it is fetched from, and a seal only says that a record was not changed
+# after it was sealed, not who sealed it. So an id of any other shape names no record, whatever seal comes with it.
+RUN_ID = re.compile(r"[0-9]{8}-[0-9]{6}-[0-9a-f]{6}")
+# A test's id (namespace/name) and version name its validation file the same way.
+CHALLENGE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*(/[A-Za-z0-9][A-Za-z0-9_.-]*){1,2}")
+CHALLENGE_VERSION = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.+-]*")
+
+
+def run_id_ok(value) -> bool:
+    return isinstance(value, str) and RUN_ID.fullmatch(value) is not None
+
+
 DESCRIPTION = "Head-to-head matches and test validation records from the Gladiator engine"
 
 # Attempts that ended for reasons outside the model's control: kept in the graph, never judged.

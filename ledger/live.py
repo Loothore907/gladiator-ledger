@@ -24,7 +24,6 @@ only thing a request can make it do is look at the runner it was started with.
 """
 
 import json
-import re
 import shutil
 import threading
 import time
@@ -40,7 +39,7 @@ import relate
 from ledger import costs, load, replay
 from ledger.bridges import Evidence, epoch, gladiator, steps
 
-RUN_ID = re.compile(r"[0-9]{8}-[0-9]{6}-[0-9a-f]{6}")  # the runner's own form for a run id
+RUN_ID = gladiator.RUN_ID  # the one shape a run id has: nothing else is fetched, stored or served
 STORE = "store"  # a folder, not a file: Relate's directory format, which one process writes and others may read
 SYNC_EVERY_S = 15  # a request for the list of runs looks at the runner again when the last look is older than this
 FRESH_AFTER_S = 2  # ... or this, when the page says a race has just ended
