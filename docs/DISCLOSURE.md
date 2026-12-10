@@ -170,3 +170,5 @@ The code, tests and documentation in this repository were written by **Claude** 
 agent under the author's direction. The author set the goals and made the product, budget and publishing decisions.
 Claude ran the calibration matches within budgets the author set, and the author reviewed the results. Claude
 also deployed the live record, to a host and at a cost the author approved.
+In the demo video, the author recorded every shot; Claude wrote the script and made the edit under the author's
+direction, and the narration voice is AI-generated with ElevenLabs.
