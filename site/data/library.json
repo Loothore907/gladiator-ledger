@@ -1,7 +1,7 @@
 {
  "from": {
   "repository": "gladiator-core",
-  "commit": "ef44d50109c60102f504c110ea8257199dae925d",
+  "commit": "af4c966d16112d8297aa2b763051b1588a09d1d0",
   "suite": "suites/library_small.yaml"
  },
  "tests": [
