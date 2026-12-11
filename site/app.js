@@ -2083,17 +2083,15 @@ function smallPrint() {
   if (!foot) return;
   foot.textContent =
     signInOutcome === 'signed'
-      ? `${ownRunner ? `This page can start live runs on the race runner at ${ownRunner}, which asks for no sign-in.` : 'You are signed in for live runs.'} The verdict in step 3 rests on recorded matches: finished, sealed and replayable here, read locally in this browser tab. A live race or batch you start is different: it is sent to a Gladiator Bench race runner, which calls the real models and spends real money ${ownRunner ? 'through the API key that runner holds, within the limits shown beside the button' : 'from the live budgets shown beside the button'}. What goes to the runner is the task, the two models${ownRunner ? ' and the settings' : ', the settings and your sign-in'}; nothing else. ${
-          liveRecord.address
-            ? 'Each live result is sealed, and joins the record as soon as the runner has filed it: Ledger’s live record takes it in, this page loads it into its graph, and the verdict is read again.'
-            : 'Each live result is sealed and shown beside the record at once; it is counted in the verdict once it has been imported into the record, which happens in batches, not instantly.'
-        } A verdict counts the races played under its own conditions: one you start at another difficulty or scoring is kept on file, and the verdict says so and leaves it out.`
-      : `Every verdict on this page rests on recorded matches: finished, sealed and replayable here. The page reads them locally in this browser tab, needs no key and sends nothing you type anywhere.${
-          liveRecord.address ? ' Matches newer than the page are fetched from Ledger’s live record, a plain read of public records, and join the same graph in this tab.' : ''
-        } ${
+      ? `${ownRunner ? `This page can start live runs on the race runner at ${ownRunner}, which asks for no sign-in.` : 'You are signed in for live runs.'} Verdicts rest on recorded matches you can replay here. A live run you start calls the real models and spends real money ${ownRunner ? 'through the API key that runner holds, within the limits shown' : 'from the live budgets shown'}, and sends the runner only the task, the two models${ownRunner ? ' and the settings' : ', the settings and your sign-in'}. ${
+          liveRecord.address ? 'Its sealed result joins the record as soon as the runner files it.' : 'Its sealed result shows at once and joins the verdict after the next import.'
+        } A race at other conditions is kept on file but left out of this verdict.`
+      : `Verdicts come from recorded matches you can replay here${
+          liveRecord.address ? ' (newer ones from Ledger’s public live record)' : ''
+        }, and this page sends nothing you type anywhere${keyMode ? ' except to start a live race' : ''}. ${
           keyMode
-            ? 'A live race you start here with your own API keys is different: it is sent, with the key of each provider it needs, to a Gladiator Bench race runner, which calls the real models and spends real money from your keys, up to the cap shown beside the button. What goes to the runner is the task, the two models, the settings and those keys; the runner uses them for that one race and does not store them. This page keeps your keys in this tab only, until you close it or press “Forget my keys”.'
-            : `This view cannot start a match. A live race calls paid model APIs, so it runs on a separate Gladiator Bench race runner with your own API key: ${keysOffered ? 'here, with the keys you add at the top of the page, or ' : ''}on your own machine (two commands, in the README).`
+            ? 'A live race sends the task, the two models, the settings and your keys to a Gladiator Bench race runner, which spends real money from your keys up to the cap shown and does not store them. This tab forgets your keys when you close it or press “Forget my keys”.'
+            : `This view cannot start a match: live races run on a separate race runner with your own API key${keysOffered ? ', added at the top of the page' : ''}.`
         }`;
 }
 

@@ -565,7 +565,9 @@ button:not(.quiet):not(.card):hover:enabled { filter: brightness(1.12); }
 @media (prefers-color-scheme: dark) { .better .kind { color: #7fd1a3; } }
 .vs { font-family: var(--display); font-weight: 800; }
 
-.foot { margin-top: 64px; padding-top: 28px; padding-bottom: 36px; border-top: 0; background: var(--arena2); color: #b9cccb; }
+.foot { margin-top: 48px; padding-top: 18px; padding-bottom: 22px; border-top: 0; background: var(--arena2); color: #b9cccb; }
+/* the small print (owner, 2026-12-11: "the small print isn't so small"): smaller and quieter than the links */
+.foot .small-print { margin: 0 0 6px; font-size: 12px; line-height: 1.5; color: #9fb7b6; }
 .foot a { color: var(--arena-ink); }
 
 /* The key box at the top: the visitor's own API keys for live races, in the arena band. */
@@ -591,7 +593,7 @@ button:not(.quiet):not(.card):hover:enabled { filter: brightness(1.12); }
 .keys-forget-row:has(button[hidden]) { display: none; }
 #all-models-row { margin: 0 0 10px; }
 #all-models-row[hidden] { display: none; } /* .check sets a display, which would win over the attribute */
-.foot-nav { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 12px; }
+.foot-nav { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: 13px; }
 @media (max-width: 600px) {
   .navlinks { display: none; }
   .keys-grid { grid-template-columns: 1fr; }
