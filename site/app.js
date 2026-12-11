@@ -202,6 +202,15 @@ const ledgerReady = Promise.all([getJson('./data/questions.json'), getJson('./da
 );
 ledgerReady.catch(() => {});
 
+// The test library (data/library.json, written by `ledger library` from a Gladiator checkout): every test the race
+// runner offers, raced here or not. A test with no match on file yet is listed in step 1 beside the others and can
+// be raced live: a record informs a choice and never limits one. A page without the file lists what it has matches
+// for, as before.
+const libraryReady = getJson('./data/library.json').then(
+  (x) => x.tests || [],
+  () => [],
+);
+
 // Plain-data answers, the same as the command line gives, so they can be checked without clicking.
 window.ledgerDemo = {
   ready: async () => {
@@ -352,11 +361,15 @@ function whyTaken(r, a) {
 async function searchFlows() {
   const text = $('flow-text').value.trim();
   const mine = ++searchTurn;
-  const [found, every, faults] = await Promise.all([ledger.findFlows(text || null), ledger.findFlows(null), ledger.flowFaults()]);
+  const [found, every, faults, library] = await Promise.all([ledger.findFlows(text || null), ledger.findFlows(null), ledger.flowFaults(), libraryReady]);
   if (mine !== searchTurn) return;
   const ranked = found.matched ? found.flows : [];
   const rest = every.flows.filter((f) => !ranked.some((r) => r.test === f.test)).map((f) => ({ ...f, score: null }));
-  state.flows = { ...found, flows: [...ranked, ...rest], total: every.flows.length };
+  // the library's tests with no match on file yet, after the ones with matches
+  const unraced = library
+    .filter((t) => !every.flows.some((f) => f.test === t.test))
+    .map((t) => ({ test: t.test, title: t.title, version: t.version, brief: t.brief, emulates: t.emulates, models: 0, pairs: 0, score: null, unraced: true }));
+  state.flows = { ...found, flows: [...ranked, ...rest, ...unraced], total: every.flows.length + unraced.length, recorded: every.flows.length, unraced: unraced.length };
   state.flowFaults = new Map(faults.map((f) => [f.test, f.faults]));
   drawFlows();
 }
@@ -364,7 +377,10 @@ async function searchFlows() {
 function drawFlows() {
   const f = state.flows;
   $('flow-intro').textContent =
-    `Ledger has matches for ${plural(f.total, 'workflow')}. Pick the one closest to what your agent has to do. ` +
+    (f.unraced
+      ? `Ledger lists ${plural(f.total, 'workflow')}: ${f.recorded} with matches on file, and ${f.unraced} more from the test library that you can race live with your own API key. `
+      : `Ledger has matches for ${plural(f.total, 'workflow')}. `) +
+    'Pick the one closest to what your agent has to do. ' +
     'If none is close, the answers here do not apply to your flow: it would need its own test.';
   const note = $('flow-note');
   // a workflow that shares only a stray word with the description is a weak match, and is shown as one
@@ -417,7 +433,9 @@ function drawFlows() {
         el(
           'span',
           { class: 'card-meta' },
-          `${plural(flow.models, 'model')} and ${plural(flow.pairs, 'judged pair')} stand behind it · version ${flow.version}`,
+          flow.unraced
+            ? `New in the library: no match on file yet, so the first race you run on it starts its record · version ${flow.version}`
+            : `${plural(flow.models, 'model')} and ${plural(flow.pairs, 'judged pair')} stand behind it · version ${flow.version}`,
           flow.emulates ? ` · modelled on ${flow.emulates}` : '',
         ),
       );
@@ -487,9 +505,11 @@ async function chooseFlow(flow) {
   for (const m of models) if (m.display_name) names.set(m.model, m.display_name);
   $('step-models').hidden = false;
   $('step-verdict').hidden = true;
-  $('models-intro').textContent =
-    `${plural(models.length, 'model')} have judged pairs on ${flow.title} (version ${flow.version}). ` +
-    'Pick the two you are choosing between. A record is shown where there is one; it never limits what you can pick.';
+  $('models-intro').textContent = flow.unraced
+    ? `No model has played ${flow.title} (version ${flow.version}) here yet. Pick two models to race on it live with your own API key: ` +
+      'the race joins the record as it ends, and every race after it adds to the evidence.'
+    : `${plural(models.length, 'model')} have judged pairs on ${flow.title} (version ${flow.version}). ` +
+      'Pick the two you are choosing between. A record is shown where there is one; it never limits what you can pick.';
   drawFirst();
   $('second-model').hidden = true;
   $('step-models').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -556,6 +576,18 @@ function conditionsFor(options, v) {
 function drawFirst() {
   const models = availableModels().sort((x, y) => y.pairs - x.pairs || (x.model < y.model ? -1 : 1));
   $('first-list').className = 'options compact';
+  if (!models.length && !keyMode && state.flow && state.flow.unraced) {
+    // a test with no record yet: the models to pick from are the ones the visitor's keys can race
+    $('first-list').replaceChildren(
+      el(
+        'p',
+        { class: 'note', id: 'no-models-yet' },
+        'Add an API key at the top of the page (one provider is enough) and this list shows the models you can race on this test. ',
+        el('button', { type: 'button', class: 'quiet small', onclick: () => openKeys() }, 'Add your API keys'),
+      ),
+    );
+    return;
+  }
   if (!models.length && keyMode) {
     // every model here is from a provider the visitor gave no key for: say so, and how to read their record anyway
     $('first-list').replaceChildren(el('p', { class: 'note', id: 'no-keyed-models' }, 'No model on this workflow is from a provider you added a key for. Tick “Also show models you have no key for” above to read their record, or add another key at the top of the page.'));
@@ -2282,8 +2314,8 @@ async function drawLive(v) {
     return;
   }
   if (byKey) session = { token: null, races_left: null };
-  const task = spec_task(v.task);
-  const offered = runner.options.tasks.find((t) => t.id === task);
+  const offered = runnerTask(runner.options, v.task);
+  const task = offered ? offered.id : spec_task(v.task);
   const models = byKey ? ownOffer.models : runner.options.models;
   const keyed = byKey ? models.filter(hasKey) : models;
   if (byKey && !(liveModels && keyed.length === liveModels.size && keyed.every((m) => liveModels.has(m)))) {
@@ -2876,6 +2908,12 @@ async function drawLive(v) {
   return true; // there is a run box with a button in it
 }
 const spec_task = (test) => test.split('/').pop();
+// The runner's task for a test: the one whose locked challenge is that test (two tests may share a last name, as
+// gladiator/refund-queue and gladiator-bench/refund-queue do); a runner that does not say names it by that name.
+function runnerTask(options, test) {
+  const tasks = options.tasks || [];
+  return tasks.find((t) => t.challenge && t.challenge.split('@')[0] === test) || tasks.find((t) => !t.challenge && t.id === spec_task(test)) || null;
+}
 
 // ---- a live batch: one test played many times in one go ----------------------------------------------------------
 //

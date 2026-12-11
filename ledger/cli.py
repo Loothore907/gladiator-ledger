@@ -1197,6 +1197,13 @@ def main(argv=None):
     st = sub.add_parser("site", parents=[common], help="export the data the browser demo loads (site/data/)")
     st.add_argument("--data", type=Path, default=Path("data"), help="data folder (default data/)")
     st.add_argument("--out", type=Path, default=Path("site/data"), help="where to write (default site/data/)")
+    lb = sub.add_parser(
+        "library",
+        help="list every test the race runner offers, raced here or not (site/data/library.json), from a "
+        "Gladiator checkout",
+    )
+    lb.add_argument("--core", type=Path, required=True, help="a gladiator-core checkout")
+    lb.add_argument("--out", type=Path, default=Path("site/data/library.json"), help="where to write")
     sub.add_parser(
         "mcp", parents=[common], help="serve the store to an AI assistant over MCP (stdio): flows, verdict, spec"
     )
@@ -1374,6 +1381,11 @@ def main(argv=None):
         sizes = site.export(args.data, args.store, args.out)
         for name, size in sizes.items():
             print(f"{args.out / name}: {size / 1024:.0f} KB")
+    elif args.cmd == "library":
+        from ledger import library
+
+        written = library.write(args.core, args.out)
+        print(f"{len(written['tests'])} tests written to {args.out}")
     elif args.cmd == "mcp":
         from ledger import assistant
 
