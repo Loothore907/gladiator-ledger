@@ -2084,7 +2084,7 @@ function smallPrint() {
   foot.textContent =
     signInOutcome === 'signed'
       ? `${ownRunner ? `This page can start live runs on the race runner at ${ownRunner}, which asks for no sign-in.` : 'You are signed in for live runs.'} Verdicts rest on recorded matches you can replay here. A live run you start calls the real models and spends real money ${ownRunner ? 'through the API key that runner holds, within the limits shown' : 'from the live budgets shown'}, and sends the runner only the task, the two models${ownRunner ? ' and the settings' : ', the settings and your sign-in'}. ${
-          liveRecord.address ? 'Its sealed result joins the record as soon as the runner files it.' : 'Its sealed result shows at once and joins the verdict after the next import.'
+          liveRecord.address ? 'Its sealed result joins Ledger’s live record as soon as the runner files it.' : 'Its sealed result shows at once and joins the verdict after the next import.'
         } A race at other conditions is kept on file but left out of this verdict.`
       : `Verdicts come from recorded matches you can replay here${
           liveRecord.address ? ' (newer ones from Ledger’s public live record)' : ''
