@@ -150,3 +150,18 @@ def test_the_foot_of_the_page_leads_to_the_plans_the_waitlist_and_where_it_is_go
     assert links["Join the waitlist"] == "https://app.gladiatorbench.com/signin?for=waitlist"
     assert links["Where it's going"] == "https://github.com/Loothore907/gladiator-core/blob/main/docs/PRODUCT.md"
     assert links["Built for the Relate by Neo4j hackathon"] == "https://devpost.com/software/gladiator-ledger"
+
+
+def test_the_small_print_is_short_and_keeps_the_credits():
+    # Owner, 2026-12-11: the footer was "huge and the small print isn't so small". It stays a few short sentences,
+    # and keeps the Epoch credit its licence asks for and the hackathon line with the Relate link.
+    page = (SITE / "index.html").read_text(encoding="utf-8")
+    foot = page.split('<footer class="foot">')[1].split('<nav class="foot-nav"')[0]
+    words = re.sub(r"<[^>]+>", " ", foot).split()
+    assert len(words) <= 60, len(words)
+    text = " ".join(words)
+    for kept in ["Epoch AI", "epoch.ai/benchmarks", "CC BY 4.0", "Built for the Relate by Neo4j Hackathon, 2026"]:
+        assert kept in text, kept
+    assert '<a href="https://relatedb.ai" rel="noopener">Relate</a>' in foot
+    styles = (SITE / "styles.css").read_text(encoding="utf-8")
+    assert re.search(r"\.foot \.small-print \{[^}]*font-size: 12px", styles)
