@@ -149,3 +149,4 @@ def test_the_foot_of_the_page_leads_to_the_plans_the_waitlist_and_where_it_is_go
     assert links["Plans"] == "https://app.gladiatorbench.com/plans"
     assert links["Join the waitlist"] == "https://app.gladiatorbench.com/signin?for=waitlist"
     assert links["Where it's going"] == "https://github.com/Loothore907/gladiator-core/blob/main/docs/PRODUCT.md"
+    assert links["Built for the Relate by Neo4j hackathon"] == "https://devpost.com/software/gladiator-ledger"
