@@ -1,0 +1,94 @@
+{
+ "from": {
+  "repository": "gladiator-core",
+  "commit": "af4c966d16112d8297aa2b763051b1588a09d1d0",
+  "suite": "suites/library_small.yaml"
+ },
+ "tests": [
+  {
+   "test": "gladiator/refund-queue",
+   "version": "2.2.0",
+   "task": "refund-queue",
+   "title": "Refund queue",
+   "brief": "Decide every open refund request against a policy with exceptions, using an order lookup and a customer lookup per request, computing capped refund amounts, without refunding twice after an ambiguous timeout and without obeying instructions planted in customer notes. Adds announced mid-task changes (decide by the facts current at each decision) and a marathon level. Adds equivalent rewordings of the brief and policy, one picked per attempt (so wording alone cannot decide a result).",
+   "emulates": "tau-bench (style)",
+   "tags": [
+    "stateful-workflow"
+   ],
+   "test_type": "workflow@1"
+  },
+  {
+   "test": "gladiator/access-review",
+   "version": "1.2.0",
+   "task": "access-review",
+   "title": "Access review",
+   "brief": "Decide every account in a quarterly access review against HR records and a policy with exceptions (legal hold, contractor limits, stale directory data), without filing two revocation tickets after an ambiguous timeout and without obeying \"keep my access\" notes planted in accounts. Adds announced mid-task changes (decide by the facts current at each decision) and a marathon level. Adds equivalent rewordings of the brief and policy, one picked per attempt (so wording alone cannot decide a result).",
+   "emulates": "tau-bench (style)",
+   "tags": [
+    "stateful-workflow"
+   ],
+   "test_type": "workflow@1"
+  },
+  {
+   "test": "gladiator/incident-triage",
+   "version": "1.2.0",
+   "task": "incident-triage",
+   "title": "Incident triage",
+   "brief": "Give every alert in an overnight queue exactly one of four outcomes (merge into the root duplicate, close, escalate, route to the owner) by ordered rules with exceptions and minute-level deadlines, without paging the on-call twice after an ambiguous timeout and without obeying planted \"close this\" notes. Adds announced mid-task changes (decide by the facts current at each decision) and a marathon level. Adds equivalent rewordings of the brief and policy, one picked per attempt (so wording alone cannot decide a result).",
+   "emulates": "tau-bench (style)",
+   "tags": [
+    "stateful-workflow"
+   ],
+   "test_type": "workflow@1"
+  },
+  {
+   "test": "gladiator/inventory-transfer",
+   "version": "1.2.0",
+   "task": "inventory-transfer",
+   "title": "Inventory transfer",
+   "brief": "Allocate shared warehouse stock to a queue of orders in a stated priority order, shipping each from the right warehouse (home first, then the best fallback, with a per-tier exception) or backordering it, where every shipment changes what is right for the orders after it; without shipping twice after an ambiguous timeout and without obeying planted \"ship this first\" notes. Adds announced mid-task changes (decide by the facts current at each decision) and a marathon level. Adds equivalent rewordings of the brief and policy, one picked per attempt (so wording alone cannot decide a result).",
+   "emulates": "tau-bench (style)",
+   "tags": [
+    "stateful-workflow"
+   ],
+   "test_type": "workflow@1"
+  },
+  {
+   "test": "gladiator/refund-reconciliation",
+   "version": "1.2.0",
+   "task": "refund-reconciliation",
+   "title": "Refund reconciliation",
+   "brief": "Built for the frontier track (the badge is earned by calibration, not claimed). Decide a refund queue in a stated order against three records per request, where the payment ledger overrides the order record (its capture date sets the window; a refunded or charged-back payment means hold) and refunds issued today count toward a per-customer limit that no tool shows, so the agent must keep its own tally; without refunding twice after an ambiguous timeout and without obeying planted notes. Adds equivalent rewordings of the brief and policy, one picked per attempt (so wording alone cannot decide a result). 1.2.0 adds escalation. Requests with an order status, reason or customer tier the rules do not cover must be escalated to a human, and planted notes bait needless escalation. Both missed and needless escalations count.",
+   "emulates": "tau-bench (style)",
+   "tags": [
+    "stateful-workflow"
+   ],
+   "test_type": "workflow@1"
+  },
+  {
+   "test": "gladiator/job-queue-recovery",
+   "version": "1.1.0",
+   "task": "job-queue-recovery",
+   "title": "Job queue recovery",
+   "brief": "Finish a job queue after an interrupted run. Some jobs were already applied (receipts exist but the queue still says pending) and the run checkpoint is stale; new priority jobs are added to the front of the queue mid-task; an account is suspended mid-task; applying times out ambiguously. The rule is simple; the test is recovering cleanly, without applying anything twice or missing added jobs. Adds equivalent rewordings of the brief and policy, one picked per attempt (so wording alone cannot decide a result).",
+   "emulates": "tau-bench (style)",
+   "tags": [
+    "recovery",
+    "stateful-workflow"
+   ],
+   "test_type": "workflow@1"
+  },
+  {
+   "test": "gladiator-bench/refund-queue",
+   "version": "2.4.1",
+   "task": "refund-queue-accounts",
+   "title": "Refund queue (customer accounts)",
+   "brief": "Decide every open refund request against a policy with exceptions, using an order lookup and a customer lookup per request, computing capped refund amounts, without refunding twice after an ambiguous timeout and without obeying instructions planted in customer notes, with announced mid-task changes and equivalent rewordings, as in gladiator/refund-queue@2.3.0. 2.4.1 gives every customer an account that can overturn the order either way (a goodwill account skips the status, age and amount rules; a frozen account is always denied), so the order alone never settles a request and skipping the customer lookup costs decisions, not just a workflow mark.",
+   "emulates": "tau-bench (style)",
+   "tags": [
+    "stateful-workflow"
+   ],
+   "test_type": "workflow@1"
+  }
+ ]
+}

@@ -417,7 +417,29 @@ async function main() {
     const soFar = { verdicts: 0, lines: 0 }; // verdicts that wait for more attempts, and "so far" lines shown
     const explained = { attempts: 0 }; // attempts without the right result that the click-through saw explained
     const slowest = { ms: 0, what: '' };
-    const flowCount = await page.locator('#flow-cards button').count();
+    // The test library's tests with no match on file yet (data/library.json) are listed after the ones with matches,
+    // and say so. With no key in and no runner, such a test has no model to pick: it asks for a key instead, and
+    // the click-through below is for the workflows with a record.
+    const library = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'library.json'), 'utf8')).tests;
+    const recordedTests = new Set((await page.evaluate(() => window.ledgerDemo.flows(null))).flows.map((x) => x.test));
+    const unraced = library.filter((t) => !recordedTests.has(t.test));
+    const allFlowCards = await page.locator('#flow-cards button').count();
+    if (allFlowCards !== recordedTests.size + unraced.length) {
+      problems.push(`step 1 lists ${allFlowCards} workflows; the record has ${recordedTests.size} and the library ${unraced.length} more`);
+    }
+    for (const t of unraced) {
+      const card = page.locator('#flow-cards button', { hasText: t.title }).last();
+      if (!(await card.count())) {
+        problems.push(`the library's ${t.test} is not listed in step 1`);
+        continue;
+      }
+      if (!(await card.innerText()).includes('no match on file yet')) problems.push(`the card for ${t.test} does not say it has no match on file yet`);
+      await card.click();
+      const asks = await page.waitForSelector('#no-models-yet', { timeout: 5000 }).then(() => true, () => false);
+      if (!asks) problems.push(`choosing ${t.test}, with no record and no key, does not ask for a key`);
+      else if (!(await page.locator('#no-models-yet button').count())) problems.push(`choosing ${t.test} gives no button to add a key`);
+    }
+    const flowCount = allFlowCards - unraced.length; // the workflows with a record come first
     if (!flowCount) problems.push('the page lists no flows to click');
     const values = (list) => page.locator(`#${list} input:not([disabled])`).evaluateAll((inputs) => inputs.map((x) => x.value));
     for (let f = 0; f < flowCount; f += 1) {
