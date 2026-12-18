@@ -320,7 +320,7 @@ async function main() {
       }
       compared += 1;
       if (/```json|Machine-readable/.test(md)) problems.push(`judged_specs[${i}]: the document still carries a copy of itself as data`);
-      // the downloadable spec must be the command line's text, character for character
+      // the spec the page writes must be the command line's text, character for character
       if (md !== wantText) {
         const at = [...md].findIndex((ch, k) => ch !== wantText[k]);
         problems.push(`judged_specs[${i}]: Markdown differs at character ${at}: page ${JSON.stringify(md.slice(at - 30, at + 60))}, command line ${JSON.stringify(wantText.slice(at - 30, at + 60))}`);
@@ -764,9 +764,7 @@ async function main() {
         if (!folds[0].missing && !folds[0].summary.startsWith('Blueprint')) problems.push(`the blueprint fold's header reads ${JSON.stringify(folds[0].summary)}`);
         if (!folds[1].missing && !folds[1].summary.startsWith('Evidence')) problems.push(`the evidence fold's header reads ${JSON.stringify(folds[1].summary)}`);
         if (await page.locator('#evidence-fold #faults-seen, #blueprint-fold #answer-keys').count()) problems.push('the blueprint and the evidence are mixed up between their folds');
-        if (!(await page.locator('#blueprint-fold #faults-seen').count()) || !(await page.locator('#evidence-fold #answer-keys').count()) || !(await page.locator('#evidence-fold #download-spec').count())) problems.push('the folds do not hold the guardrails, the record list and the downloads where they belong');
-        // before any race the reports stay in the evidence fold, and their own section waits for a race to finish
-        if (!(await page.locator('#reports[hidden]').count())) problems.push('the reports section shows before any race has finished');
+        if (!(await page.locator('#blueprint-fold #faults-seen').count()) || !(await page.locator('#evidence-fold #answer-keys').count()) || !(await page.locator('#evidence-fold #account-verdict').count())) problems.push('the folds do not hold the guardrails, the record list and the free account line where they belong');
         for (const id of ['blueprint-fold', 'evidence-fold']) if (await page.locator(`#${id}`).count()) await page.locator(`#${id} > summary`).click();
         await page.waitForTimeout(200);
         const opened = await page.evaluate(() => ['blueprint-fold', 'evidence-fold'].map((id) => document.getElementById(id)?.open));
@@ -802,7 +800,7 @@ async function main() {
         if (side.titles.length !== 2 || Math.abs(side.titles[0] - side.titles[1]) > 1) problems.push(`on a wide window the two panes do not start level: their headings are at ${JSON.stringify(side.titles)}`);
         if (side.setIn.some((x) => Math.abs(x) > 1)) problems.push(`on a wide window the answer is set in from its pane by ${JSON.stringify(side.setIn)} px`);
         for (const id of ['pair-graph', 'worked']) if (!(await page.locator(`#pane-graph #${id}, #pane-graph .${id}`).count())) problems.push(`the graph pane does not hold ${id}`);
-        for (const id of ['live', 'race', 'download-spec', 'verdict-band']) if (await page.locator(`#pane-graph #${id}`).count()) problems.push(`${id} is in the graph pane, not with the answer`);
+        for (const id of ['live', 'race', 'account-verdict', 'verdict-band']) if (await page.locator(`#pane-graph #${id}`).count()) problems.push(`${id} is in the graph pane, not with the answer`);
         // (asked in the middle of the left side: at its very end the two panes end together, and the graph
         // leaves the window with the last of the reports, as it should)
         await page.evaluate(() => document.getElementById('blueprint-fold').scrollIntoView({ block: 'start' }));
@@ -842,8 +840,19 @@ async function main() {
     }
     const foot = await page.locator('footer').innerText();
     if (!/This view cannot start a match/.test(foot) || /real money/.test(foot)) problems.push('the small print of the public page should say this view cannot start a match');
-    for (const id of ['download-spec', 'download-cost', 'download-evidence', 'download-all', 'download-json']) {
-      if (example && !(await page.locator(`#${id}`).count())) problems.push(`the result offers no ${id} button`);
+    // The page offers no file and no copy button (owner, 2026-12-13: files are for a free account); everything stays
+    // on screen, and where the buttons were one line points to the account, or to its waitlist while sign-ups are
+    // not open (`signups` in data/live.json).
+    if (example) {
+      const offered = await page.evaluate(() => ({
+        files: document.querySelectorAll('a[download], button[id^="download-"], #copy-spec, #report-actions, #reports').length,
+        line: (document.getElementById('account-verdict') || {}).textContent || '',
+        href: document.querySelector('#account-verdict a')?.getAttribute('href') || '',
+      }));
+      if (offered.files) problems.push(`the result still offers ${offered.files} download or copy control(s)`);
+      if (!offered.line.includes('a full report on each race')) problems.push(`the free account line reads ${JSON.stringify(offered.line)}`);
+      const want = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'live.json'), 'utf8')).signups === 'open' ? 'https://app.gladiatorbench.com/signup' : 'https://app.gladiatorbench.com/signin?for=waitlist';
+      if (offered.href !== want) problems.push(`the free account line links ${JSON.stringify(offered.href)}, not ${want}`);
     }
     // What the screen may claim (the reports are held to the command line's text above; this is the page's own
     // blueprint and evidence). A hazard with no trips is "not seen", with what that count can rule out, never a
@@ -1134,16 +1143,16 @@ async function main() {
       const want = pair.better === pair.a ? 'in line with the record' : 'against the record';
       if (!said.includes(want)) problems.push(`the live result should read "${want}": ${JSON.stringify(said)}`);
       if (!said.includes('live-check-1')) problems.push('the live result does not name its sealed record');
-      // the live race offers its own report: this scenario, both costs, its sealed record, and that it is live
+      // the live race writes its own report (this scenario, both costs, its sealed record, and that it is live), but
+      // offers no file of it: beside the result, one line points to a free account (owner, 2026-12-13)
       const liveText = await live.evaluate(() => window.ledgerDemo.lastLiveReport || '');
-      if (!(await live.locator('#download-live').count())) problems.push('the live result offers no report to download');
-      // once the race has finished, its report and the pair's three stand in a section of their own under the
-      // folds, not inside the evidence fold (owner, 2026-11-29)
-      const reports = await live.evaluate(() => {
-        const section = document.getElementById('reports');
-        return section ? { shown: !section.hidden && section.getBoundingClientRect().height > 0, race: Boolean(section.querySelector('#download-live')), spec: Boolean(section.querySelector('#download-spec')), inFold: Boolean(section.closest('details')), leftInFold: document.querySelectorAll('#evidence-fold button[id^="download-"]').length, afterFolds: Boolean(document.getElementById('evidence-fold')?.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING) } : null;
-      });
-      if (!reports || !reports.shown || !reports.race || !reports.spec || reports.inFold || reports.leftInFold || !reports.afterFolds) problems.push(`after a live race the reports are not in their own section under the folds: ${JSON.stringify(reports)}`);
+      const offeredAfter = await live.evaluate(() => ({
+        files: document.querySelectorAll('a[download], button[id^="download-"], #copy-spec, #report-actions, #reports').length,
+        line: (document.getElementById('account-live') || {}).textContent || '',
+        lines: document.querySelectorAll('#account-live').length,
+      }));
+      if (offeredAfter.files) problems.push(`after a live race the page offers ${offeredAfter.files} download or copy control(s)`);
+      if (offeredAfter.lines !== 1 || !offeredAfter.line.includes('a full report on each race')) problems.push(`after a live race the free account line is not beside the result: ${JSON.stringify(offeredAfter)}`);
       for (const part of ['# Live race report', 'live-check-1', '$0.0021', '$0.0034', 'This race cost $0.0055', 'joins the record']) {
         if (!liveText.includes(part)) problems.push(`the live race report lacks ${JSON.stringify(part)}`);
       }
@@ -1229,7 +1238,8 @@ async function main() {
       if (!(await live.locator('#batch-right').innerText().catch(() => '')).includes('1 of the 1 that were not clean runs')) problems.push('the batch does not say how many of the attempts that were not clean runs had every decision right');
       if (!(await live.locator('#batch-legend').count())) problems.push('the batch lanes have no legend');
       if (await live.locator('#live-stage .bsq.won, #live-stage .bsq.lost').count()) problems.push('one model on both lanes was given scenario winners');
-      if (!(await live.evaluate(() => window.ledgerDemo.lastLiveReport)).includes('# Live batch report')) problems.push('the batch offers no report');
+      if (!(await live.evaluate(() => window.ledgerDemo.lastLiveReport)).includes('# Live batch report')) problems.push('the batch writes no report');
+      if (!(await live.locator('#live-batch #account-batch').count()) || (await live.locator('button[id^="download-"]').count())) problems.push('after a batch the free account line is missing, or a download is offered');
       // a steadiness check is chosen for one run: once it is done the run box is back on the match
       if ((await live.locator('#live-who').inputValue()) !== 'pair' || /on both lanes/.test(await live.locator('#live-what').innerText())) problems.push('after a steadiness check the run box still has one model on both lanes');
       await live.locator('#live-who').selectOption('pair');
@@ -1271,15 +1281,19 @@ async function main() {
       await live.waitForFunction(() => document.getElementById('live-budget').innerText.includes('2 live races left'), null, { timeout: 5000 }).catch(() => problems.push('the budget line was not refreshed after the race'));
       if (!(await live.locator('#live-budget').innerText()).includes('OpenRouter $29.99 of $30.00')) problems.push('the provider budget was not refreshed after the race');
 
-      // A live result that has not been downloaded is not thrown away by a stray click: the page asks first.
+      // A live result on screen is not thrown away by a stray click: the page asks first. This race ran on a runner on
+      // this machine (`?runner=`), which never reaches the public record, so the question makes no claim about it.
       let asked = 0;
       let answer = 'dismiss';
+      let question = '';
       live.on('dialog', (dialog) => {
         asked += 1;
+        question = dialog.message();
         return answer === 'accept' ? dialog.accept() : dialog.dismiss();
       });
       await live.locator('#flow-cards button').first().click();
-      if (asked !== 1) problems.push('picking another workflow over an undownloaded live result did not ask first');
+      if (asked !== 1) problems.push('picking another workflow over a live result did not ask first');
+      if (question !== 'Your live race result will be gone from this page. Leave this page?') problems.push(`on a runner on the visitor's own machine the leave-page question reads ${JSON.stringify(question)}`);
       if (!(await live.locator('#batch-band').count())) problems.push('saying no to leaving still threw the live result away');
       await live.locator('#start-over').click();
       if (asked !== 2 || (await live.locator('#step-verdict').isHidden())) problems.push('Start over did not ask before dropping a live result, or dropped it anyway');
@@ -1498,6 +1512,15 @@ async function main() {
         if (kept.leaked) problems.push('a key the visitor typed is kept in local storage, the address, the page or the report');
         if (kept.inSession !== fields) problems.push('the keys are not kept in the tab’s session storage, so a reload would ask for them again');
         if (!(await keyed.locator('#foot-view').innerText()).includes('does not store them')) problems.push('the small print of an own-key race does not say what happens to the keys');
+        // this race ran on the runner the page was published with, so it joins the public record, and the question
+        // before leaving it says so (a race on a runner on the visitor's own machine is checked above, and says not)
+        let hostedQuestion = '';
+        keyed.once('dialog', (dialog) => {
+          hostedQuestion = dialog.message();
+          return dialog.dismiss();
+        });
+        await keyed.locator('#start-over').click();
+        if (hostedQuestion !== 'Your race joins the public record within the hour. Leave this page?') problems.push(`on the published runner the leave-page question reads ${JSON.stringify(hostedQuestion)}`);
         // a reload keeps them: the pair can race again with nothing typed
         await keyed.reload();
         await pickPair(keyed);

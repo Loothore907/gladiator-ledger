@@ -262,7 +262,7 @@ command line in CI).
 ### 1. In your browser
 **Live: https://ledger.gladiatorbench.com/** (published from this repository after every change that
 passes the checks). The `site/` folder is a static page. It builds the graph in your browser with Relate's WebAssembly build and walks
-the loop: describe a flow, pick two models, choose whose tolerance applies, read the verdict, download the spec. Every
+the loop: describe a flow, pick two models, choose whose tolerance applies, read the verdict and the spec. Every
 scenario behind a verdict can be replayed as a race: both models on the same world, step by step, at the pace they
 really ran. The graph goes one level further down, and the page draws it: under the rows of the evidence graph
 one scenario is opened as a graph of its own, the records of that world and the links between them, with a line
@@ -522,8 +522,9 @@ uv run ledger spec refund-queue --a "haiku 5.5" --b deepseek-v4.1 --until 2026-1
 The **cost breakdown** adds every scenario's cost for both models. The **evidence report** lists each model's
 fitness with every fault and its count, and every scenario with its winner, how it was decided and its sealed
 record. `--report all --out spec.md` writes `spec.md`, `spec.cost.md` and `spec.evidence.md`, and the spec again
-as data in `spec.json`. On the page the same four are download buttons under the result, and a live race offers
-its own report, labelled as live.
+as data in `spec.json`. The page shows what they say on screen and offers no file of them: files, and a live
+race's own report, come with a free Gladiator Bench account (or its waitlist while sign-ups are not open, as
+`signups` in `site/data/live.json` says).
 
 ## How they got there: ask the record a new question
 A verdict says how an attempt ended. A sealed record also keeps every step of it: the tool the model called, on
