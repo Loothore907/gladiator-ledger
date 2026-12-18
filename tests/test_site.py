@@ -91,3 +91,24 @@ def test_export_carries_the_steps_and_what_they_answer(fresh):
     run = next(steps.read_steps(ROOT / "data" / "records"))
     packed = json.loads((fresh / "steps" / f"{run['run_id']}.json").read_text(encoding="utf-8"))
     assert steps.expand(packed)["routes"][0] == steps.expand(steps.compact(run))["routes"][0]
+
+
+def test_the_page_carries_the_record_in_plain_words_and_it_is_up_to_date():
+    """The summary in site/index.html is what `ledger site` writes from the shipped records, so a reader or a search
+    engine that runs no script still learns what the record holds, and an import that adds races moves it too."""
+    page = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
+    made = site.summary(ROOT / "data", str(ROOT / "data" / "ledger.rl"))
+    assert made in page, "the record summary in site/index.html is stale: run `uv run ledger site`"
+    assert page.count(site.SUMMARY_START) == 1 and page.count(site.SUMMARY_END) == 1
+    # counts and names only: nothing that reads as a score or a verdict
+    for word in ("%", "win", "beat", "better", "score", "best"):
+        assert word not in made.split(site.SUMMARY_START)[1].lower(), word
+
+
+def test_search_scores_are_written_to_ten_places_so_linux_and_windows_write_the_same_file():
+    """Windows and Linux can differ in a search score's last digit; the shipped file must not depend on which wrote it."""
+    found = {"described": "x", "flows": [{"test": "a", "score": 0.03941512699568304}, {"test": "b", "score": None}]}
+    other = {"described": "x", "flows": [{"test": "a", "score": 0.03941512699568303}, {"test": "b", "score": None}]}
+    assert site._rounded_scores(found) == site._rounded_scores(other)
+    assert site._rounded_scores(found)["flows"][0]["score"] == 0.039415127
+    assert site._rounded_scores(found)["flows"][1] == {"test": "b", "score": None}
