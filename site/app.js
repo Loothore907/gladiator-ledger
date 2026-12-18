@@ -448,12 +448,17 @@ function firstSentence(text) {
   return cut > 0 ? text.slice(0, cut + 1) : text;
 }
 
-// A live race result that has not been downloaded is the one thing on this page that cannot be got back: a
-// recorded verdict can always be drawn again. Anything that would replace it asks first.
+// A live race result on screen goes when anything replaces it, so anything that would asks first. The page offers no
+// file of it (owner, 2026-12-13: files are for a free Gladiator Bench account; the screen is the value for a visitor
+// with no sign-in). A race on the runner the page was published with is sealed and joins the public record, and the
+// question says so; one on a runner on the visitor's own machine (`?runner=`, `askedRunner`) never reaches the public
+// record, so its question claims nothing about it.
+const LEAVE_HOSTED = 'Your race joins the public record within the hour. Leave this page?';
+const LEAVE_OWN = 'Your live race result will be gone from this page. Leave this page?';
 let unsavedLive = false;
 function mayLeave() {
   if (!unsavedLive) return true;
-  const leave = window.confirm('You have a live race result on screen that you have not downloaded. Leave it? (Cancel, then use "Download the live race report" to keep it.)');
+  const leave = window.confirm(askedRunner ? LEAVE_OWN : LEAVE_HOSTED);
   if (leave) unsavedLive = false;
   return leave;
 }
@@ -2722,25 +2727,9 @@ async function drawLive(v) {
       let text = batchReport(batch, offered.name || task, right);
       window.ledgerDemo.lastLiveReport = text;
       unsavedLive = true;
-      const batchButton = el(
-        'button',
-        {
-          type: 'button',
-          id: 'download-batch',
-          onclick: () => {
-            download(text, 'live-batch-report.md');
-            unsavedLive = false;
-          },
-        },
-        'Batch report',
-      );
       batchBox.replaceChildren(batchBand(batch), ...batchTable(batch, right));
-      // with the reports under the result once there is one (owner, 2026-11-29); in the batch box otherwise
-      if (!showReports(batchButton)) {
-        batchButton.classList.add('quiet', 'small');
-        batchButton.textContent = 'Download the batch report';
-        batchBox.append(el('p', null, batchButton));
-      }
+      // no file of the batch here: the way to one is a free account (owner, 2026-12-13)
+      batchBox.append(accountLine('account-batch'));
       follow(batchBox.firstElementChild, 'nearest');
       const became = el('p', { class: 'note', id: 'batch-joined', role: 'status', 'aria-live': 'polite' });
       batchBox.append(became);
@@ -2843,24 +2832,8 @@ async function drawLive(v) {
       const liveText = liveReport(record, a, b, task, r);
       window.ledgerDemo.lastLiveReport = liveText;
       unsavedLive = true;
-      const liveButton = el(
-        'button',
-        {
-          type: 'button',
-          id: 'download-live',
-          onclick: () => {
-            download(liveText, 'live-race-report.md');
-            unsavedLive = false;
-          },
-        },
-        'Live race report',
-      );
-      // with the reports under the result once there is one (owner, 2026-11-29); beside the result otherwise
-      if (!showReports(liveButton)) {
-        liveButton.classList.add('quiet', 'small');
-        liveButton.textContent = 'Download the live race report';
-        say.append(' ', liveButton);
-      }
+      // no file of the race here: the way to one is a free account (owner, 2026-12-13)
+      say.after(accountLine('account-live'));
       // written up below from its own sealed record; it joins the graph and the pair's live history there
       mine.set(facts.run_id, facts);
       await join(facts.run_id, became, null, true);
@@ -3195,7 +3168,7 @@ function batchLine(x) {
   return el('li', null, text, el('span', { class: 'note' }, ` · ${x.difficulty}, ${x.profile} · $${fixed(x.spent_usd, 4)} · `, el('code', null, x.run_id)));
 }
 
-// The report of one live batch, to download.
+// The report of one live batch, written for the record of this tab (no file of it is offered here).
 function batchReport(x, title, right = null, went = null) {
   const side = (s, label) => {
     const n = x[`${s}_attempts`];
@@ -3873,11 +3846,6 @@ function drawVerdict(spec, v) {
     const kept = (values || []).filter((x) => x !== null && x !== undefined);
     return kept.length ? kept.map((x) => str(x, isFloat)).join(', ') : 'not recorded';
   };
-  const markdown = ledger.markdown(spec);
-  const costText = costMarkdown(v, spec.blueprint.title || spec.task);
-  const evidenceText = evidenceMarkdown(v, spec.blueprint.title || spec.task);
-
-  const copyNote = el('span', { class: 'note', role: 'status', 'aria-live': 'polite' });
   const fight = fightCard(spec, v);
   const top = [
     signInOutcome === 'signed'
@@ -3979,7 +3947,7 @@ function drawVerdict(spec, v) {
     fold(
       'evidence',
       'Evidence',
-      'the sealed match records, and the spec, cost and evidence reports to download',
+      'the sealed match records',
     el(
       'ul',
       { class: 'plain evidence' },
@@ -4004,52 +3972,41 @@ function drawVerdict(spec, v) {
       'This spec claims only what was measured: this task, in a simulated world, under these settings. Treat it as the ' +
         'starting point for the real flow, and test again once it is built.',
     ),
-    el(
-      'div',
-      { class: 'actions', id: 'report-actions' },
-      el('button', { type: 'button', id: 'download-spec', onclick: () => download(markdown, 'spec.md') }, 'Spec (build plan)'),
-      el('button', { type: 'button', id: 'download-cost', onclick: () => download(costText, 'cost-breakdown.md') }, 'Cost breakdown'),
-      el('button', { type: 'button', id: 'download-evidence', onclick: () => download(evidenceText, 'evidence-report.md') }, 'Evidence report'),
-      el(
-        'button',
-        { type: 'button', id: 'download-all', class: 'quiet', onclick: () => download([markdown, costText, evidenceText].join('\n\n'), 'ledger-reports.md') },
-        'All three in one file',
-      ),
-      el('button', { type: 'button', id: 'download-json', class: 'quiet', onclick: () => download(specJson(spec), 'spec.json') }, 'Spec as data (JSON)'),
-      el('button', { type: 'button', id: 'copy-spec', class: 'quiet', onclick: () => copy(markdown, copyNote) }, 'Copy spec'),
-      copyNote,
+    accountLine('account-verdict'),
     ),
-    el(
-      'p',
-      { class: 'note', id: 'report-note' },
-      'Three documents for this pair, each the same Markdown the ledger command line writes: the spec (what to build; the ' +
-        'same content as data is its own file, for a program to read), the cost breakdown (per attempt, per right result, per clean run, per 1,000 runs, ' +
-        'scenario by scenario) and the evidence report (fit, every fault with its count, every scenario and its sealed record).',
-    ),
-    ),
-    // the reports, in a section of their own under the folds once a race here has finished (showReports)
-    el('section', { class: 'reports', id: 'reports', hidden: true, 'aria-label': 'Reports' }, el('h3', null, 'Reports')),
   ];
   $('verdict-body').replaceChildren(panes(top, fight.graphs, bottom));
 }
 
-// Once a live race or batch has finished, its report and the pair's three reports stand in a section of their own
-// under the folds, not inside the evidence fold (owner, 2026-11-29: "the report buttons are buried"). Before any
-// race they stay in the evidence fold, so a visitor who needs no race still has them. Returns false where the
-// result has no such section (a pair with no record yet), and the caller keeps its button beside the result.
-function showReports(raceButton) {
-  const section = $('reports');
-  if (!section) return false;
-  const actions = $('report-actions');
-  const note = $('report-note');
-  if (!actions) return false;
-  if (!section.contains(actions)) section.append(actions, note);
-  for (const old of section.querySelectorAll('#download-live, #download-batch')) old.remove(); // the latest race's report only
-  actions.prepend(raceButton);
-  const more = document.querySelector('#evidence-fold .fold-more');
-  if (more) more.textContent = ': the sealed match records (the reports are just below)';
-  section.hidden = false;
-  return true;
+// Where the report buttons were: files are for an account (owner, 2026-12-13: "restrict the file
+// production/download for the anonymous path so it doesn't take away value from the free plan"). Everything stays
+// on screen. Which line it is follows `signups` in data/live.json: "open" offers the free account, anything else
+// (or nothing) the waitlist, so the page never offers a sign-up that is closed. No plan offers a report download yet
+// (it comes with Personal, owner 2026-12-16), so the lines promise the full report, not a file (2026-12-17).
+const ACCOUNT = {
+  open: {
+    href: 'https://app.gladiatorbench.com/signup',
+    link: 'free Gladiator Bench account',
+    before: 'Race our public tests from your own AI client and get a full report on each race, with a ',
+    after: '.',
+  },
+  waitlist: {
+    href: 'https://app.gladiatorbench.com/signin?for=waitlist',
+    link: 'Join the waitlist for a free account',
+    before: '',
+    after: ' at Gladiator Bench. With one you can race our public tests from your own AI client and get a full report on each race.',
+  },
+};
+function accountLine(id) {
+  document.getElementById(id)?.remove(); // one line per place: a new race replaces the last one's
+  const line = el('p', { class: 'note account-line', id });
+  const fill = (open) => {
+    const words = open ? ACCOUNT.open : ACCOUNT.waitlist;
+    line.replaceChildren(words.before, el('a', { href: words.href }, words.link), words.after);
+  };
+  fill(false);
+  published().then((p) => fill(p.signups === 'open'));
+  return line;
 }
 
 // One of the two sections under the race, folded under a labelled header and closed until a visitor opens it
@@ -4063,36 +4020,6 @@ function fold(name, title, what, ...body) {
     el('summary', null, el('span', { class: 'fold-title' }, title), el('span', { class: 'fold-more' }, `: ${what}`)),
     body,
   );
-}
-
-function download(markdown, name) {
-  const type = name.endsWith('.json') ? 'application/json' : 'text/markdown;charset=utf-8';
-  const url = URL.createObjectURL(new Blob([markdown], { type }));
-  const link = el('a', { href: url, download: name });
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-async function copy(text, note) {
-  let ok = false;
-  try {
-    await navigator.clipboard.writeText(text);
-    ok = true;
-  } catch {
-    const area = el('textarea', { style: 'position:fixed;opacity:0' });
-    area.value = text;
-    document.body.append(area);
-    area.select();
-    try {
-      ok = document.execCommand('copy');
-    } catch {
-      ok = false;
-    }
-    area.remove();
-  }
-  note.textContent = ok ? 'Copied.' : 'Could not copy here. Use the download instead.';
 }
 
 // ---- the example ------------------------------------------------------------------------------------------------
