@@ -44,6 +44,19 @@ def _dump(path: Path, value) -> int:
     return path.stat().st_size
 
 
+# A search score is a float sum whose last digit can differ between Linux and Windows (0.03941512699568304 against
+# ...303), which made the shipped expected.json read as stale on one of them. Written to 10 places it is the same on
+# both; the page's own check (site/check.cjs) allows a difference of 1e-9, so its answer still matches.
+SCORE_PLACES = 10
+
+
+def _rounded_scores(found: dict) -> dict:
+    flows = [
+        dict(f, score=round(f["score"], SCORE_PLACES)) if f.get("score") is not None else f for f in found["flows"]
+    ]
+    return dict(found, flows=flows)
+
+
 def _conditions_examples() -> dict:
     """Which pairs a verdict counts (cli.reference_conditions, cli.conditions_apart), on made-up cases. The shipped
     records hold no pair played under other conditions, so the page's own copy of the rule is checked against
@@ -193,9 +206,8 @@ def export(data: Path, store: str, out: Path) -> dict:
                     "evidence": reports.evidence_markdown(found, title),
                 }
             )
-    for text in DESCRIBED:
-        expected["flows"].append(cli.find_flows(store, text))
-    expected["flows"].append(cli.find_flows(store, "zebra unicorns"))
+    for text in [*DESCRIBED, "zebra unicorns"]:
+        expected["flows"].append(_rounded_scores(cli.find_flows(store, text)))
     expected["opponents"].append(cli.opponents(store, "anthropic:claude-haiku-5-5", open_only=True))
     expected["opponents"].append(cli.opponents(store, "openrouter:minimax/minimax-m3.1-flash"))
     # How they got there, asked of the steps: the process questions for each pair, their two routes through the
