@@ -11,6 +11,8 @@ command line, so the page builds the same graph in the visitor's browser and giv
                  scenarios it is asked about, with the statements under "steps" in graph.json.
 """
 
+import datetime
+import html
 import json
 from pathlib import Path
 
@@ -217,3 +219,73 @@ def export(data: Path, store: str, out: Path) -> dict:
     expected["conditions"] = _conditions_examples()
     sizes["expected.json"] = _dump(out / "expected.json", expected)
     return sizes
+
+
+# ---- the record in plain words, written into the page itself -----------------------------------------------------
+#
+# The page draws the record by script, so a reader or a search engine that runs none would see only the headings.
+# `ledger site` writes a short summary into site/index.html between these two markers, from the shipped records,
+# so it moves with every import (tests/test_site.py fails when it is stale). Counts and names only: no score,
+# verdict or claim that is not a plain count of what is on file.
+SUMMARY_START = "<!-- record summary: written by `ledger site` from data/records; do not edit by hand -->"
+SUMMARY_END = "<!-- end of record summary -->"
+LIVE_SUITES = ("live-race", "live-batch")  # races played on a runner and imported, not a suite run here
+
+
+def _day(unix: float) -> str:
+    d = datetime.datetime.fromtimestamp(unix, datetime.UTC)
+    return f"{d:%b} {d.day}, {d.year}"
+
+
+def summary(data: Path, store: str) -> str:
+    """The summary block (markers included) for the records under data/records."""
+    runs = gladiator.read_records(data / "records").runs
+    live = sum(1 for r in runs if r["props"].get("suite") in LIVE_SUITES)
+    scenarios = sum(len(r["matches"]) for r in runs)
+    workflows = sorted({m["version"]["title"] for r in runs for m in r["matches"]})
+    ids = sorted({r["props"][side] for r in runs for side in ("model_a", "model_b")})
+    shown = {
+        row["name"]: row["display_name"]
+        for row in cli.rows(
+            store,
+            "MATCH (m:Model) WHERE m.name IN $ids RETURN m.name AS name, m.display_name AS display_name",
+            {"ids": ids},
+        )
+        if row["display_name"]
+    }
+    newest = max(r["props"]["started_unix"] for r in runs)
+
+    def plural(n: int, word: str) -> str:
+        return f"{n:,} {word}{'' if n == 1 else 's'}"
+
+    models = [f"{shown[i]} ({i})" if i in shown else i for i in ids]
+    suite = len(runs) - live
+    counts = (
+        f"Up to its newest race, played on {_day(newest)}: {plural(len(runs), 'sealed race')} between "
+        f"{plural(len(ids), 'AI model')} on {plural(len(workflows), 'tested workflow')}, "
+        f"{plural(scenarios, 'scenario')} in all. {suite:,} {'is a suite run' if suite == 1 else 'are suite runs'} "
+        f"and {live:,} {'was' if live == 1 else 'were'} played live. Every one is public."
+    )
+    lines = [
+        SUMMARY_START,
+        '<section id="record-summary" class="record-summary" aria-labelledby="record-summary-title">',
+        '  <h2 id="record-summary-title">What the public record holds</h2>',
+        f"  <p>{counts}</p>",
+        f"  <p>Workflows: {html.escape(', '.join(workflows))}.</p>",
+        f"  <p>Models: {html.escape(', '.join(models))}.</p>",
+        "</section>",
+        SUMMARY_END,
+    ]
+    # set in by two spaces, like the rest of the page's header (the first line goes where the old marker was)
+    return "\n  ".join(lines)
+
+
+def write_summary(index: Path, block: str) -> bool:
+    """Puts the summary block in place of the one between the markers in the page. True when the page changed."""
+    page = index.read_text(encoding="utf-8")
+    start, end = page.index(SUMMARY_START), page.index(SUMMARY_END) + len(SUMMARY_END)
+    updated = page[:start] + block + page[end:]
+    if updated == page:
+        return False
+    index.write_text(updated, encoding="utf-8")
+    return True

@@ -91,3 +91,15 @@ def test_export_carries_the_steps_and_what_they_answer(fresh):
     run = next(steps.read_steps(ROOT / "data" / "records"))
     packed = json.loads((fresh / "steps" / f"{run['run_id']}.json").read_text(encoding="utf-8"))
     assert steps.expand(packed)["routes"][0] == steps.expand(steps.compact(run))["routes"][0]
+
+
+def test_the_page_carries_the_record_in_plain_words_and_it_is_up_to_date():
+    """The summary in site/index.html is what `ledger site` writes from the shipped records, so a reader or a search
+    engine that runs no script still learns what the record holds, and an import that adds races moves it too."""
+    page = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
+    made = site.summary(ROOT / "data", str(ROOT / "data" / "ledger.rl"))
+    assert made in page, "the record summary in site/index.html is stale: run `uv run ledger site`"
+    assert page.count(site.SUMMARY_START) == 1 and page.count(site.SUMMARY_END) == 1
+    # counts and names only: nothing that reads as a score or a verdict
+    for word in ("%", "win", "beat", "better", "score", "best"):
+        assert word not in made.split(site.SUMMARY_START)[1].lower(), word

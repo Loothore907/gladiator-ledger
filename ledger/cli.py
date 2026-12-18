@@ -1381,6 +1381,11 @@ def main(argv=None):
         sizes = site.export(args.data, args.store, args.out)
         for name, size in sizes.items():
             print(f"{args.out / name}: {size / 1024:.0f} KB")
+        # the record in plain words, in the page itself, for readers and search engines that run no script
+        index = args.out.parent / "index.html"
+        if index.exists():
+            changed = site.write_summary(index, site.summary(args.data, args.store))
+            print(f"{index}: summary {'updated' if changed else 'unchanged'}")
     elif args.cmd == "library":
         from ledger import library
 
