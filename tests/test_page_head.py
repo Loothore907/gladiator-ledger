@@ -142,12 +142,14 @@ def test_the_page_itself_holds_nothing_its_content_policy_refuses():
     assert text.index("Content-Security-Policy") < min(text.index("<script"), text.index("<link"))
 
 
-def test_the_foot_of_the_page_leads_to_the_plans_the_waitlist_the_terms_and_where_it_is_going():
+def test_the_foot_of_the_page_leads_to_the_plans_sign_up_the_terms_and_where_it_is_going():
     page = (SITE / "index.html").read_text(encoding="utf-8")
     nav = page.split('<nav class="foot-nav"')[1].split("</nav>")[0]
     links = {text: href for href, text in re.findall(r'<a href="([^"]+)"[^>]*>([^<]+)</a>', nav)}
     assert links["Plans"] == "https://app.gladiatorbench.com/plans"
-    assert links["Join the waitlist"] == "https://app.gladiatorbench.com/signin?for=waitlist"
+    # Sign-ups are open (Dec 17), so the foot leads to the app's own sign-up page, as its link reads there.
+    assert links["Sign up"] == "https://app.gladiatorbench.com/signup"
+    assert "Join the waitlist" not in links
     # A payment provider looks for these on the main sites before paid plans go live.
     assert links["Terms"] == "https://app.gladiatorbench.com/terms"
     assert links["Privacy"] == "https://app.gladiatorbench.com/privacy"
