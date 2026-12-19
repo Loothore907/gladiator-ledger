@@ -149,11 +149,36 @@ def test_the_top_bar_ends_with_sign_in_to_the_app():
     nav = page.split('<nav class="site-nav"')[1].split("</nav>")[0]
     signin = re.findall(r'<a class="signin" href="([^"]+)">([^<]+)</a>', nav)
     assert signin == [("https://app.gladiatorbench.com/signin", "Sign in")]
-    assert nav.rindex("</div>") < nav.index('class="signin"'), "Sign in is outside the links a phone hides, and last"
+    links_end = nav.index("</div>")
+    assert links_end < nav.index('class="signin"') < nav.index('<details class="menu">'), (
+        "after the links, outside them"
+    )
     styles = (SITE / "styles.css").read_text(encoding="utf-8")
     phone = styles.split("@media (max-width: 600px) {")[1].split("}\n}")[0]
-    assert ".navlinks { display: none; }" in phone and ".site-nav .signin { margin-left: auto; }" in phone
+    assert ".navlinks { display: none; }" in phone and ".site-nav .menu { display: block; }" in phone
     assert not re.search(r"\.signin[^{]*\{[^}]*display: none", styles)
+
+
+def test_the_top_bar_is_the_shared_site_bar_with_a_phone_menu():
+    # Owner, 2026-12-19 ("Do both"): the same site bar as gladiatorbench.com and the app's pages (gladiator-core PR
+    # 67, gladiator-platform PR 366): the name goes home in the same tab; Results, Plans, Getting started and
+    # Hackathon entry, this page, marked as open; on a phone the same links in a Menu, a <details> with no script.
+    page = (SITE / "index.html").read_text(encoding="utf-8")
+    nav = page.split('<nav class="site-nav"')[1].split("</nav>")[0]
+    brand = re.search(r'<a class="brand" href="([^"]+)"([^>]*)>', nav)
+    assert brand.group(1) == "https://gladiatorbench.com/" and "target" not in brand.group(2)
+    want = [
+        ("https://results.gladiatorbench.com/", "", "Results"),
+        ("https://app.gladiatorbench.com/plans", "", "Plans"),
+        ("https://app.gladiatorbench.com/start", "", "Getting started"),
+        ("https://ledger.gladiatorbench.com/", ' aria-current="page"', "Hackathon entry"),
+    ]
+    row = nav.split('<div class="navlinks">')[1].split("</div>")[0]
+    menu = nav.split('<details class="menu">')[1].split("</details>")[0]
+    assert "<summary>Menu</summary>" in menu
+    for links in (row, menu):
+        assert re.findall(r'<a href="([^"]+)"([^>]*)>([^<]+)</a>', links) == want
+    assert "target=" not in nav and "<script" not in nav
 
 
 def test_the_foot_of_the_page_leads_to_the_plans_sign_up_the_terms_and_where_it_is_going():

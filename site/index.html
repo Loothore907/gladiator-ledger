@@ -51,16 +51,27 @@
 </head>
 <body>
 <header class="top">
-  <!-- The same top bar as gladiatorbench.com and the race runner's pages: the brand goes home, and the links are
-       the one site map of Gladiator Bench (gladiator-core design/DESIGN.md, "Site navigation"). -->
+  <!-- The site bar, the same on every Gladiator Bench page (gladiatorbench.com, the app's pages): the name goes home
+       in the same tab, then Results, Plans, Getting started and Hackathon entry (this page, marked as open), then one
+       sand Sign in button. On a phone the links fold into a Menu (a <details>, so it needs no script). -->
   <nav class="site-nav" aria-label="Gladiator Bench">
     <a class="brand" href="https://gladiatorbench.com/"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3c-6.5 0-11 4.8-11 11.5V24l4 4h4v-9H9.5v-3h13v3H19v9h4l4-4v-9.5C27 7.8 22.5 3 16 3z" fill="#e8d6b0"/><path d="M16 3v9" stroke="#dd7430" stroke-width="3"/></svg>Gladiator Bench</a>
     <div class="navlinks">
-      <a href="https://gladiatorbench.com/">Home</a>
-      <a href="https://ledger.gladiatorbench.com/" aria-current="page">Ledger</a>
-      <a href="https://github.com/Loothore907/gladiator-core">Open source</a>
+      <a href="https://results.gladiatorbench.com/">Results</a>
+      <a href="https://app.gladiatorbench.com/plans">Plans</a>
+      <a href="https://app.gladiatorbench.com/start">Getting started</a>
+      <a href="https://ledger.gladiatorbench.com/" aria-current="page">Hackathon entry</a>
     </div>
     <a class="signin" href="https://app.gladiatorbench.com/signin">Sign in</a>
+    <details class="menu">
+      <summary>Menu</summary>
+      <div class="list">
+        <a href="https://results.gladiatorbench.com/">Results</a>
+        <a href="https://app.gladiatorbench.com/plans">Plans</a>
+        <a href="https://app.gladiatorbench.com/start">Getting started</a>
+        <a href="https://ledger.gladiatorbench.com/" aria-current="page">Hackathon entry</a>
+      </div>
+    </details>
   </nav>
   <p class="eyebrow">Ledger</p>
   <h1>Of these two models, which does <em>this</em> task better?</h1>

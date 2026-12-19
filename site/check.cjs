@@ -1035,10 +1035,26 @@ async function main() {
         if (/invitation/i.test(closed)) problems.push(`${who}, the page still says the hosted runner is by invitation: ${JSON.stringify(closed)}`);
         if (await live.locator('#judge-open, #judge-dialog, #judge-code').count()) problems.push(`${who}, the page still has a sign-in button or a code box`);
         if ((await live.locator('#keys').isVisible()) === Boolean(query)) problems.push(`${who}, the key box at the top is ${query ? 'shown for a runner named in the address' : 'not shown on the published page'}`);
-        // the site's top bar: the brand and a Home link go back to gladiatorbench.com, and Ledger is marked as open
+        // the site bar, as on gladiatorbench.com and the app (owner, 2026-12-19): the brand goes home, Hackathon entry
+        // (this page) is marked as open, Sign in goes to the app, and the links fold into a Menu only on a phone
         if ((await live.locator('.site-nav a.brand').getAttribute('href')) !== 'https://gladiatorbench.com/') problems.push(`${who}, the brand at the top does not go back to gladiatorbench.com`);
-        if (!(await live.locator('.site-nav a', { hasText: 'Home' }).count())) problems.push(`${who}, the top bar has no Home link`);
-        if ((await live.locator('.site-nav a[aria-current="page"]').innerText()) !== 'Ledger') problems.push(`${who}, the top bar does not mark Ledger as the page that is open`);
+        if ((await live.locator('.site-nav .navlinks a[aria-current="page"]').innerText()) !== 'Hackathon entry') problems.push(`${who}, the top bar does not mark Hackathon entry as the page that is open`);
+        if ((await live.locator('.site-nav a.signin').getAttribute('href')) !== 'https://app.gladiatorbench.com/signin') problems.push(`${who}, the top bar's Sign in does not go to the app's sign-in page`);
+        if (!(await live.locator('.site-nav a.signin').isVisible())) problems.push(`${who}, the top bar's Sign in is not shown`);
+        if (await live.locator('.site-nav .menu').isVisible()) problems.push(`${who}, the phone Menu shows at desktop width`);
+        // the narrowest phone (320px): the links hide, the Menu and Sign in show, opening the Menu lists the links,
+        // and nothing in the bar runs past the window's edge
+        await live.setViewportSize({ width: 320, height: 640 });
+        if (await live.locator('.site-nav .navlinks').isVisible()) problems.push(`${who}, at 320px the top bar's links still show beside the Menu`);
+        if (!(await live.locator('.site-nav a.signin').isVisible())) problems.push(`${who}, at 320px the top bar's Sign in is hidden`);
+        if (!(await live.locator('.site-nav .menu summary').isVisible())) problems.push(`${who}, at 320px the top bar has no Menu`);
+        else {
+          await live.locator('.site-nav .menu summary').click();
+          const listed = await live.locator('.site-nav .menu .list a').allInnerTexts();
+          if (listed.join('|') !== 'Results|Plans|Getting started|Hackathon entry') problems.push(`${who}, the phone Menu lists ${JSON.stringify(listed)}`);
+        }
+        const overflow = await live.evaluate(() => [...document.querySelectorAll('.site-nav, .site-nav > *')].filter((e) => e.getBoundingClientRect().right > document.documentElement.clientWidth + 0.5).map((e) => e.className || e.tagName));
+        if (overflow.length) problems.push(`${who}, at 320px the top bar runs past the window's edge: ${overflow.join(', ')}`);
         if (!(await live.locator('.foot-nav a[href="https://gladiatorbench.com/"]').count())) problems.push(`${who}, the foot of the page has no way home`);
         await live.close();
       }

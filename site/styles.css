@@ -532,9 +532,9 @@ button.gdot:hover, button.gdot:focus-visible { outline: 2px solid var(--ink); ou
 .top, .foot { max-width: none; padding-inline: max(16px, calc((100% - 728px) / 2)); }
 .top { padding-top: 34px; padding-bottom: 30px; background: linear-gradient(180deg, var(--arena2), var(--arena) 70%); color: var(--arena-ink); }
 .top a:focus-visible, .top button:focus-visible, .foot a:focus-visible { outline-color: var(--arena-focus); }
-/* The site's top bar, the same on every Gladiator Bench address (gladiator-core design/DESIGN.md, "Site
-   navigation"): the brand goes home, then Home, Ledger and the source, the page that is open marked as such. */
-.site-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; min-height: 48px; margin: -14px 0 22px; }
+/* The site bar, the same on every Gladiator Bench page: the name goes home, then Results, Plans, Getting started
+   and Hackathon entry (this page, marked as open), then one sand Sign in button; on a phone a Menu. */
+.site-nav { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; min-height: 48px; margin: -14px 0 22px; }
 .brand {
   display: flex; align-items: center; gap: 10px; margin: 0; color: var(--arena-ink); text-decoration: none;
   font: 800 21px var(--display); font-stretch: 118%; letter-spacing: 0; text-transform: none;
@@ -543,9 +543,30 @@ button.gdot:hover, button.gdot:focus-visible { outline: 2px solid var(--ink); ou
 .navlinks { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-left: auto; font-size: 15px; font-weight: 500; }
 .navlinks a { color: var(--arena-ink); text-decoration: none; opacity: 0.85; }
 .navlinks a:hover, .navlinks a[aria-current="page"] { opacity: 1; text-decoration: underline; text-underline-offset: 4px; }
-/* Sign in comes last, as on gladiatorbench.com's top bar, and stays on a phone where the other links go. */
-.site-nav .signin { color: var(--arena-ink); font-size: 15px; font-weight: 600; text-decoration: none; opacity: 0.85; }
-.site-nav .signin:hover { opacity: 1; text-decoration: underline; text-underline-offset: 4px; }
+/* Sign in is the one sand button, last, and stays on a phone where the links fold into the Menu. */
+.site-nav .signin {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: var(--r-md);
+  background: var(--sand); color: var(--sand-ink); font-size: 15px; font-weight: 600; text-decoration: none; white-space: nowrap;
+}
+.site-nav .signin:hover { background: var(--sand-hover); }
+/* A phone: the links fold into a Menu that opens as a list under the bar. */
+.site-nav .menu { display: none; margin: 0; }
+.site-nav .menu summary {
+  display: flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: var(--r-md); color: var(--arena-ink); font-size: 15px; font-weight: 500; cursor: pointer; list-style: none; white-space: nowrap;
+}
+.site-nav .menu summary::-webkit-details-marker { display: none; }
+.site-nav .menu summary:hover, .site-nav .menu[open] summary { background: rgba(255, 255, 255, 0.12); }
+.site-nav .menu summary:focus-visible { outline: 3px solid var(--arena-focus); outline-offset: 2px; }
+.site-nav .menu .list {
+  position: absolute; z-index: 50; top: 100%; left: -16px; right: -16px; display: flex; flex-direction: column;
+  padding: 4px 16px 12px; background: var(--arena2); box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
+}
+.site-nav .menu .list a {
+  display: flex; align-items: center; min-height: 44px; color: var(--arena-ink); font-size: 16px; font-weight: 500;
+  text-decoration: none; border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+.site-nav .menu .list a:hover, .site-nav .menu .list a[aria-current="page"] { text-decoration: underline; text-underline-offset: 4px; }
 .eyebrow { margin: 0 0 8px; color: var(--sand); font-size: 14px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 h1, h2, h3, .headline, legend, .fighter .name, .pair-graph-title, .live-pair { font-family: var(--display); font-stretch: 112%; }
 h1 { font-size: clamp(30px, 5.2vw, 44px); font-weight: 850; line-height: 1.08; letter-spacing: -0.02em; }
@@ -602,8 +623,16 @@ button:not(.quiet):not(.card):hover:enabled { filter: brightness(1.12); }
 .foot-nav { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: 13px; }
 @media (max-width: 600px) {
   .navlinks { display: none; }
-  .site-nav .signin { margin-left: auto; }
+  .site-nav { gap: 10px; }
+  .site-nav .signin { margin-left: auto; min-height: 40px; padding: 0 14px; }
+  .site-nav .menu { display: block; }
   .keys-grid { grid-template-columns: 1fr; }
+}
+/* A narrow phone: a smaller name and buttons, as on the app's pages, so the bar stays one row where it can. */
+@media (max-width: 480px) {
+  .site-nav .brand { gap: 8px; font-size: 16px; }
+  .site-nav .brand .mark { width: 26px; height: 26px; }
+  .site-nav .signin, .site-nav .menu summary { padding: 0 12px; font-size: 14px; }
 }
 
 /* ---- the run pane before a race (owner, 2026-11-29): a small note, short tolerance cards, the record folded --- */
