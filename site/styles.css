@@ -543,6 +543,9 @@ button.gdot:hover, button.gdot:focus-visible { outline: 2px solid var(--ink); ou
 .navlinks { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-left: auto; font-size: 15px; font-weight: 500; }
 .navlinks a { color: var(--arena-ink); text-decoration: none; opacity: 0.85; }
 .navlinks a:hover, .navlinks a[aria-current="page"] { opacity: 1; text-decoration: underline; text-underline-offset: 4px; }
+/* Sign in comes last, as on gladiatorbench.com's top bar, and stays on a phone where the other links go. */
+.site-nav .signin { color: var(--arena-ink); font-size: 15px; font-weight: 600; text-decoration: none; opacity: 0.85; }
+.site-nav .signin:hover { opacity: 1; text-decoration: underline; text-underline-offset: 4px; }
 .eyebrow { margin: 0 0 8px; color: var(--sand); font-size: 14px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 h1, h2, h3, .headline, legend, .fighter .name, .pair-graph-title, .live-pair { font-family: var(--display); font-stretch: 112%; }
 h1 { font-size: clamp(30px, 5.2vw, 44px); font-weight: 850; line-height: 1.08; letter-spacing: -0.02em; }
@@ -599,6 +602,7 @@ button:not(.quiet):not(.card):hover:enabled { filter: brightness(1.12); }
 .foot-nav { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: 13px; }
 @media (max-width: 600px) {
   .navlinks { display: none; }
+  .site-nav .signin { margin-left: auto; }
   .keys-grid { grid-template-columns: 1fr; }
 }
 

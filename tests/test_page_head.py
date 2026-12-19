@@ -142,6 +142,20 @@ def test_the_page_itself_holds_nothing_its_content_policy_refuses():
     assert text.index("Content-Security-Policy") < min(text.index("<script"), text.index("<link"))
 
 
+def test_the_top_bar_ends_with_sign_in_to_the_app():
+    # Owner, 2026-12-19: Sign in on both top bars, gladiatorbench.com's and this one. It goes to the app's own
+    # sign-in page, the address gladiatorbench.com uses, and stays on a phone where the other top-bar links hide.
+    page = (SITE / "index.html").read_text(encoding="utf-8")
+    nav = page.split('<nav class="site-nav"')[1].split("</nav>")[0]
+    signin = re.findall(r'<a class="signin" href="([^"]+)">([^<]+)</a>', nav)
+    assert signin == [("https://app.gladiatorbench.com/signin", "Sign in")]
+    assert nav.rindex("</div>") < nav.index('class="signin"'), "Sign in is outside the links a phone hides, and last"
+    styles = (SITE / "styles.css").read_text(encoding="utf-8")
+    phone = styles.split("@media (max-width: 600px) {")[1].split("}\n}")[0]
+    assert ".navlinks { display: none; }" in phone and ".site-nav .signin { margin-left: auto; }" in phone
+    assert not re.search(r"\.signin[^{]*\{[^}]*display: none", styles)
+
+
 def test_the_foot_of_the_page_leads_to_the_plans_sign_up_the_terms_and_where_it_is_going():
     page = (SITE / "index.html").read_text(encoding="utf-8")
     nav = page.split('<nav class="foot-nav"')[1].split("</nav>")[0]
