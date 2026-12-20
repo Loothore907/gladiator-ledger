@@ -196,6 +196,14 @@ def test_the_foot_of_the_page_leads_to_the_plans_sign_up_the_terms_and_where_it_
     assert links["Built for the Relate by Neo4j hackathon"] == "https://devpost.com/software/gladiator-ledger"
 
 
+def test_both_navs_lead_to_the_public_results_page():
+    page = (SITE / "index.html").read_text(encoding="utf-8")
+    for start in ('<nav class="site-nav"', '<nav class="foot-nav"'):
+        nav = page.split(start)[1].split("</nav>")[0]
+        links = {text: href for href, text in re.findall(r'<a href="([^"]+)"[^>]*>([^<]+)</a>', nav)}
+        assert links["Results"] == "https://results.gladiatorbench.com/", start
+
+
 def test_the_small_print_is_short_and_keeps_the_credits():
     # Owner, 2026-12-11: the footer was "huge and the small print isn't so small". It stays a few short sentences,
     # and keeps the Epoch credit its licence asks for and the hackathon line with the Relate link.
