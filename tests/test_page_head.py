@@ -142,6 +142,45 @@ def test_the_page_itself_holds_nothing_its_content_policy_refuses():
     assert text.index("Content-Security-Policy") < min(text.index("<script"), text.index("<link"))
 
 
+def test_the_top_bar_ends_with_sign_in_to_the_app():
+    # Owner, 2026-12-19: Sign in on both top bars, gladiatorbench.com's and this one. It goes to the app's own
+    # sign-in page, the address gladiatorbench.com uses, and stays on a phone where the other top-bar links hide.
+    page = (SITE / "index.html").read_text(encoding="utf-8")
+    nav = page.split('<nav class="site-nav"')[1].split("</nav>")[0]
+    signin = re.findall(r'<a class="signin" href="([^"]+)">([^<]+)</a>', nav)
+    assert signin == [("https://app.gladiatorbench.com/signin", "Sign in")]
+    links_end = nav.index("</div>")
+    assert links_end < nav.index('class="signin"') < nav.index('<details class="menu">'), (
+        "after the links, outside them"
+    )
+    styles = (SITE / "styles.css").read_text(encoding="utf-8")
+    phone = styles.split("@media (max-width: 600px) {")[1].split("}\n}")[0]
+    assert ".navlinks { display: none; }" in phone and ".site-nav .menu { display: block; }" in phone
+    assert not re.search(r"\.signin[^{]*\{[^}]*display: none", styles)
+
+
+def test_the_top_bar_is_the_shared_site_bar_with_a_phone_menu():
+    # Owner, 2026-12-19 ("Do both"): the same site bar as gladiatorbench.com and the app's pages (gladiator-core PR
+    # 67, gladiator-platform PR 366): the name goes home in the same tab; Results, Plans, Getting started and
+    # Hackathon entry, this page, marked as open; on a phone the same links in a Menu, a <details> with no script.
+    page = (SITE / "index.html").read_text(encoding="utf-8")
+    nav = page.split('<nav class="site-nav"')[1].split("</nav>")[0]
+    brand = re.search(r'<a class="brand" href="([^"]+)"([^>]*)>', nav)
+    assert brand.group(1) == "https://gladiatorbench.com/" and "target" not in brand.group(2)
+    want = [
+        ("https://results.gladiatorbench.com/", "", "Results"),
+        ("https://app.gladiatorbench.com/plans", "", "Plans"),
+        ("https://app.gladiatorbench.com/start", "", "Getting started"),
+        ("https://ledger.gladiatorbench.com/", ' aria-current="page"', "Hackathon entry"),
+    ]
+    row = nav.split('<div class="navlinks">')[1].split("</div>")[0]
+    menu = nav.split('<details class="menu">')[1].split("</details>")[0]
+    assert "<summary>Menu</summary>" in menu
+    for links in (row, menu):
+        assert re.findall(r'<a href="([^"]+)"([^>]*)>([^<]+)</a>', links) == want
+    assert "target=" not in nav and "<script" not in nav
+
+
 def test_the_foot_of_the_page_leads_to_the_plans_sign_up_the_terms_and_where_it_is_going():
     page = (SITE / "index.html").read_text(encoding="utf-8")
     nav = page.split('<nav class="foot-nav"')[1].split("</nav>")[0]
@@ -155,6 +194,14 @@ def test_the_foot_of_the_page_leads_to_the_plans_sign_up_the_terms_and_where_it_
     assert links["Privacy"] == "https://app.gladiatorbench.com/privacy"
     assert links["Where it's going"] == "https://github.com/Loothore907/gladiator-core/blob/main/docs/PRODUCT.md"
     assert links["Built for the Relate by Neo4j hackathon"] == "https://devpost.com/software/gladiator-ledger"
+
+
+def test_both_navs_lead_to_the_public_results_page():
+    page = (SITE / "index.html").read_text(encoding="utf-8")
+    for start in ('<nav class="site-nav"', '<nav class="foot-nav"'):
+        nav = page.split(start)[1].split("</nav>")[0]
+        links = {text: href for href, text in re.findall(r'<a href="([^"]+)"[^>]*>([^<]+)</a>', nav)}
+        assert links["Results"] == "https://results.gladiatorbench.com/", start
 
 
 def test_the_small_print_is_short_and_keeps_the_credits():
