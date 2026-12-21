@@ -2095,7 +2095,7 @@ function smallPrint() {
           liveRecord.address ? ' (newer ones from Ledger’s public live record)' : ''
         }, and this page sends nothing you type anywhere${keyMode ? ' except to start a live race' : ''}. ${
           keyMode
-            ? 'A live race sends the task, the two models, the settings and your keys to a Gladiator Bench race runner, which spends real money from your keys up to the cap shown and does not store them. This tab forgets your keys when you close it or press “Forget my keys”.'
+            ? 'A live race sends the task, the two models, the settings and your keys to a Gladiator Bench race runner, which spends real money from your keys and does not store them. The cap shown works from our own count. This tab forgets your keys when you close it or press “Forget my keys”.'
             : `This view cannot start a match: live races run on a separate race runner with your own API key${keysOffered ? ', added at the top of the page' : ''}.`
         }`;
 }
@@ -2448,8 +2448,8 @@ async function drawLive(v) {
     expect.replaceChildren(
       el('strong', null, 'Before you run: '),
       ...parts,
-      cost === null ? (cap ? `There is no record to estimate the cost from; it cannot pass the hard cap of $${fixed(cap, 2)}.` : '') : `At those rates this run should cost about $${fixed(cost, 2)}`,
-      cost !== null && cap ? ` (hard cap $${fixed(cap, 2)}${cost > cap * 0.8 ? ': close to the cap, so some scenarios may not be played' : ''}).` : cost !== null ? '.' : '',
+      cost === null ? (cap ? `There is no record to estimate the cost from. The cap is $${fixed(cap, 2)}, by our own count.` : '') : `At those rates this run should cost about $${fixed(cost, 2)}`,
+      cost !== null && cap ? ` (cap $${fixed(cap, 2)}, by our own count${cost > cap * 0.8 ? ': close to the cap, so some scenarios may not be played' : ''}).` : cost !== null ? '.' : '',
     );
   };
   const filed = el('div', { id: 'live-batches', class: 'live-history', hidden: true });
@@ -2548,13 +2548,13 @@ async function drawLive(v) {
     if (byKey) {
       // none of the runner's budgets is touched: what bounds the race is its cap, and how many one visitor may start
       const mine = options.own_keys || ownOffer;
-      money.replaceChildren(`${budget}One race can cost $${fixed(played.cap_usd_per_race ?? mine.cap_usd_per_race, 2)} at most, paid from your own key and from no budget of this runner. It starts ${mine.per_hour} such races an hour for one visitor.`);
+      money.replaceChildren(`${budget}One race has a $${fixed(played.cap_usd_per_race ?? mine.cap_usd_per_race, 2)} cap, by our own count, paid from your own key and from no budget of this runner. It can go past that, and your provider may charge more than we count. It starts ${mine.per_hour} such races an hour for one visitor.`);
       return;
     }
     // what the runner may spend: its cap on one race, and what is left of its limit on everything, where it has one
     const raceCap = played.cap_usd_per_race ?? options.cap_usd_per_race;
-    const cap = raceCap ? `${budget}One race can cost $${fixed(raceCap, 2)} at most. ` : '';
-    const total = options.total ? `This runner will spend $${fixed(options.total.left_usd, 2)} more at most, of $${fixed(options.total.limit_usd, 2)} in all. ` : '';
+    const cap = raceCap ? `${budget}One race has a $${fixed(raceCap, 2)} cap, by our own count. ` : '';
+    const total = options.total ? `This runner has $${fixed(options.total.left_usd, 2)} left of its $${fixed(options.total.limit_usd, 2)} cap, by our own count. ` : '';
     money.replaceChildren(
       cap,
       total,
