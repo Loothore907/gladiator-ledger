@@ -129,7 +129,8 @@ with it.
   shows them beside the button: a cap of $0.25, by the engine's own count, for a race between small models, $1.00 for
   one with a mid-tier model in it (the `--track` budget), and $5.00 in all, after which it starts nothing more.
 - **Where the key goes.** It stays in `.env` on your machine and is sent to its own provider by the runner, and
-  nowhere else. Ledger never sees it: the page and the record service hold no key and ask the runner for a race.
+  nowhere else, unless your computer is set to use another address. Ledger never sees it: the page and the record
+  service hold no key and ask the runner for a race.
 - **Nothing is published.** The race is filed on your machine (`gladiator-core/race_state/`, and Ledger's copy
   under `live-state/`). The hosted page and its record are not touched.
 - **If the provider refuses the key** (mistyped, out of credit, or not allowed that model), neither model is run
