@@ -1392,18 +1392,18 @@ async function main() {
         await pickPair(own);
         await own.waitForSelector('#live-go', { timeout: 5000 }).catch(() => problems.push('a runner that asks for no sign-in did not open live races'));
         const limits = await own.locator('#live-budget').innerText();
-        for (const part of ['One race can cost $0.25 at most', '$5.00 more at most, of $5.00 in all']) {
+        for (const part of ['One race has a $0.25 cap, by our own count. It can go past that, and your provider may charge more than we count.', 'This runner has $5.00 left of its $5.00 cap, by our own count.']) {
           if (!limits.includes(part)) problems.push(`the run box of an own runner lacks ${JSON.stringify(part)}: ${JSON.stringify(limits)}`);
         }
         const print = await own.locator('#foot-view').innerText();
-        for (const part of ['asks for no sign-in', 'real money', 'the API key that runner holds']) if (!print.includes(part)) problems.push(`the small print of a page using an own runner lacks ${JSON.stringify(part)}`);
+        for (const part of ['asks for no sign-in', 'real money', 'the API key that runner holds, with limits that work from our own count']) if (!print.includes(part)) problems.push(`the small print of a page using an own runner lacks ${JSON.stringify(part)}`);
         if (print.includes('your sign-in')) problems.push('the small print says a sign-in is sent to a runner that asks for none');
         await own.locator('#live-go').click();
         await own.waitForFunction(() => document.getElementById('live-result').innerText.startsWith('Live,'), null, { timeout: 10000 }).catch(() => problems.push('a race on an own runner never reported a result'));
         if (runner.asked.token || runner.asked.invite || runner.asked.code) problems.push(`a race on a runner that asks for no sign-in carried one: ${JSON.stringify(runner.asked)}`);
         if ((runner.signins || []).length !== signinsBefore) problems.push('the page tried to sign in to a runner that asks for no sign-in');
         // what is left has moved with the race
-        await own.waitForFunction(() => document.getElementById('live-budget').innerText.includes('$4.99 more at most'), null, { timeout: 8000 }).catch(() => problems.push('what the own runner has left to spend was not read again after the race'));
+        await own.waitForFunction(() => document.getElementById('live-budget').innerText.includes('$4.99 left of its $5.00 cap'), null, { timeout: 8000 }).catch(() => problems.push('what the own runner has left to spend was not read again after the race'));
         // The provider refuses the key (mistyped, no credit, or not allowed this model): neither model is run.
         // That is not a result. The page says the race was not played and why in plain words, never the provider's
         // own (they can carry account details and links), says nothing is counted, and on an own runner says what
@@ -1501,7 +1501,7 @@ async function main() {
           if (!told.includes(part)) problems.push(`what happens to the keys is not said beside the race (${JSON.stringify(part)}): ${JSON.stringify(told.slice(0, 300))}`);
         }
         const limits = await keyed.locator('#live-budget').innerText();
-        for (const part of ['$0.40 at most', 'paid from your own key', '12 such races an hour']) if (!limits.includes(part)) problems.push(`the limits of an own-key race lack ${JSON.stringify(part)}: ${JSON.stringify(limits)}`);
+        for (const part of ['One race has a $0.40 cap, by our own count, paid from your own key', 'It can go past that, and your provider may charge more than we count.', 'This runner starts 12 such races an hour']) if (!limits.includes(part)) problems.push(`the limits of an own-key race lack ${JSON.stringify(part)}: ${JSON.stringify(limits)}`);
         if (limits.includes('OpenRouter $')) problems.push('an own-key race is shown the runner’s own budgets, which it does not touch');
         if ((await keyed.locator('#live-runs, #live-who').count()) !== 0) problems.push('an own-key race offers batches, which the runner does not play with a visitor’s key');
         if (!(await keyed.locator('#first-list label', { hasText: 'can race live' }).count())) problems.push('with keys in, step 2 does not say which models can race live');
@@ -1527,7 +1527,7 @@ async function main() {
         }, Object.values(KEYS));
         if (kept.leaked) problems.push('a key the visitor typed is kept in local storage, the address, the page or the report');
         if (kept.inSession !== fields) problems.push('the keys are not kept in the tab’s session storage, so a reload would ask for them again');
-        if (!(await keyed.locator('#foot-view').innerText()).includes('does not store them')) problems.push('the small print of an own-key race does not say what happens to the keys');
+        if (!(await keyed.locator('#foot-view').innerText()).includes('does not store them. The cap shown works from our own count.')) problems.push('the small print of an own-key race does not say what happens to the keys');
         // this race ran on the runner the page was published with, so it joins the public record, and the question
         // before leaving it says so (a race on a runner on the visitor's own machine is checked above, and says not)
         let hostedQuestion = '';
@@ -1592,12 +1592,12 @@ async function main() {
         };
         const cases = [
           // the pair's record was played under the small budget: so is the race, and it can join that record
-          { task: pair.task, a: pair.a, b: pair.b, track: 'small-tier', parts: ['Each model has $0.12 for its attempt', 'the budget these two were recorded under', 'One race can cost $0.40 at most'] },
+          { task: pair.task, a: pair.a, b: pair.b, track: 'small-tier', parts: ['Each model has $0.12 for its attempt', 'the budget these two were recorded under', 'One race has a $0.40 cap, by our own count'] },
           // one of the two needs the larger budget and they have never met: the smallest that fits both
-          { task: pair.task, a: pair.a, b: NEWCOMER, track: 'mid-tier', parts: ['Each model has $0.40 for its attempt', 'the smallest budget both can finish within', 'One race can cost $1.00 at most'] },
+          { task: pair.task, a: pair.a, b: NEWCOMER, track: 'mid-tier', parts: ['Each model has $0.40 for its attempt', 'the smallest budget both can finish within', 'One race has a $1.00 cap, by our own count'] },
         ];
         // their record was played under the larger budget: the race is too, whatever the runner places them under
-        if (MID) cases.push({ task: MID.task, a: MID.a, b: MID.b, track: 'mid-tier', parts: ['Each model has $0.40 for its attempt', 'the budget these two were recorded under', 'One race can cost $1.00 at most'] });
+        if (MID) cases.push({ task: MID.task, a: MID.a, b: MID.b, track: 'mid-tier', parts: ['Each model has $0.40 for its attempt', 'the budget these two were recorded under', 'One race has a $1.00 cap, by our own count'] });
         for (const c of cases) {
           const tiered = await (await browser.newContext()).newPage();
           tiered.on('pageerror', (e) => problems.push(`two-budget page error: ${e.message}`));

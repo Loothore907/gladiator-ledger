@@ -121,8 +121,8 @@ own API key"). Two ways, the same engine and tests.
 Anthropic, OpenAI, Google Gemini and OpenRouter; one is enough), pick a workflow and two models of those
 providers and press "Race them live". 23 models of four providers. A key goes to the race runner with a race and
 to its provider; it is checked first for nothing, used for the one race and kept in no file, log or record; the
-page holds it in that tab only, through a reload, until the tab is closed. A race costs at most $0.40 between small models and $1.00 with a mid-tier one, shown
-before you press.
+page holds it in that tab only, through a reload, until the tab is closed. A race has a cap of $0.40
+between small models and $1.00 with a mid-tier one, by the engine's own count, shown before you press.
 
 *On your own machine,* where the key never leaves it. The race runner is Gladiator, the open engine the matches were played on. It reads the key from
 `.env` in its folder, or from an environment variable of the same name:
