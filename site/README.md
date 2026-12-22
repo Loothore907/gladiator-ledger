@@ -62,7 +62,10 @@ race is one scenario (no batches), needs no sign-in and touches none of the runn
 and how many one visitor may start in an hour. A key the provider refuses comes back as the runner's own sentence, with nothing run. For a published runner the
 page learns that it takes keys from `"own_keys": true` in `data/live.json`, so it can show the box without
 contacting the runner first; nothing is sent until keys are added. Without that entry, or with a runner named in
-the address (`?runner=`, which pays with the key it holds), the box is not shown.
+the address (`?runner=`, which pays with the key it holds), the box is not shown. The project's own runner has this
+off since December 2026. The runner's word wins over the page's: when its `/options` has no `own_keys`, the box goes
+and the keys kept in the tab are cleared, and the page asks again right before it sends a race with a key in it. A
+page published without the box clears any keys the tab still holds as it loads.
 
 **No sign-in button.** The page has no sign-in button or code box (owner, 2026-11-28). An invitation link
 (`?invite=...`) still signs a browser in for the hosted runner's own budgets, for the project's own testing.

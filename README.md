@@ -35,42 +35,17 @@ uv run ledger verify                                                    # every 
 ## Race two models live, with your own API key
 Everything above reads finished matches. This races two models now, on a scenario generated that minute, and adds
 the result to the record. It is the only part of the entry that calls a paid model API, so your own key pays for
-it. There are two ways, and they run the same engine on the same tests.
+it. It runs on your own machine.
 
-### On the hosted page: paste a key
-1. Open **https://ledger.gladiatorbench.com/** and press **Add your API keys** in the key box at the top. It
-   has four fields, one for each provider: Anthropic (`ANTHROPIC_API_KEY`), OpenAI (`OPENAI_API_KEY`), Google
-   Gemini (`GEMINI_API_KEY`) and OpenRouter (`OPENROUTER_API_KEY`). Fill in any of them (one is enough) and
-   press **Use these keys**.
-2. Pick a workflow and two models. With keys in, the page lists the models of those providers only, each one it
-   can race marked **can race live** (a box shows the rest, as record only). Each model is paid with its own
-   provider's key, so a pair from two providers needs both keys; the page names a missing one.
-3. Under the verdict, press **Race them live**.
-
-- **Which providers and models.** OpenRouter (DeepSeek V4.1 Flash, MiniMax M3.1 Flash, Qwen 3.8 27B, GLM-5.3,
-  Nemotron 3.5 Super), Anthropic (Claude Haiku 5.5 and 4.5, Sonnet 5.5, Opus 5.5, Fable 5.2), OpenAI (GPT-6 Luna,
-  GPT-5.6 Luna, GPT-6.1 Terra, GPT-5.6 Terra, GPT-6 Sol, 6.1 Sol and 6.2 Sol, GPT-6.2 Astra) and Google (Gemini
-  3.1 and 3.5 Flash-Lite, 3.6 and 3.8 Flash, Gemini 4 Hydrogen): 23 models. Twelve have raced here before; the
-  page marks the other eleven **not yet tried here**, and a race with one is the first evidence of it.
-- **Where the key goes.** From the page to the race runner (`race.gladiatorbench.com`) inside the request that
-  starts the race, and from there to its own provider. The runner checks it with the provider first, which
-  costs nothing, uses it for that one race and drops it: it is in no file, log or record. The page keeps your
-  keys in that browser tab, and a reload keeps them. Closing the tab normally clears them, and **Forget my keys**
-  clears them in that tab. A restored or duplicated tab can still hold a copy. If you can, use a key with a small
-  spending limit and delete it afterwards.
-- **What it costs.** The page says before you press: a cap of $0.40, by the engine's own count, for a race between
-  small models, and a cap of $1.00, by the engine's own count, for one with a mid-tier model in it. A race between two
-  small models has cost from under a cent (Haiku 5.5 against GPT-6 Luna) to about six cents (the two Gemini
-  Flash-Lites, or Qwen 3.8 27B against GLM-5.3) on average, and Haiku 5.5 against Sonnet 5.5 about six. One visitor
-  can start 12 races an hour.
-- **What happens to the result.** It is sealed, joins the public record seconds later like any other race on
-  that runner, and is marked as paid for by its visitor.
-- **If the key is refused**, nothing is run or spent, and the page says so in the provider's terms.
-
-Rather not paste a key into a web page? The second way keeps it on your machine.
+The hosted page took visitors' own keys until December 2026. It no longer does.
 
 ### On your own machine: two commands
 The key stays in a file on your machine and is read from there. Two terminals, two commands and one address.
+
+Before you run it: many of these tests have levels with notes hidden in the made-up records that try to make the
+AI break its rules. OpenRouter asks for its written approval before prompt injection testing, and Anthropic's
+rules limit it too. Other providers have rules of their own. Check yours, and get its approval if it needs one,
+before you race those levels. We can't give you that permission, and your provider can suspend your account.
 
 **1. The race runner, with your key.** The runner is [Gladiator](https://github.com/Loothore907/gladiator-core),
 the open engine every match here was played on. Clone it beside this repository, not inside it. It reads the key
@@ -184,8 +159,7 @@ your machine the first time, about a minute). From Python it is `relate.connect(
 3. **A new question, with no new match.** "How they got there" asks a pattern of every step on file, such as
    "decided a refund before it had seen the customer". Give one a level and the verdict is judged with it.
 4. **A live race that joins the record as it ends**
-   ([with your own API key](#race-two-models-live-with-your-own-api-key): pasted on the hosted page, or kept on
-   your own machine). The record says
+   ([with your own API key](#race-two-models-live-with-your-own-api-key): kept on your own machine). The record says
    what it expects, a brand-new scenario is raced, and seconds later the race is one more cell in the graph and
    the verdict has been read again with it.
 5. **Check it.** `uv run ledger verify` checks every sealed record, and every figure in this README reproduces
@@ -284,12 +258,10 @@ scoring. A race at another level is kept on file, and the verdict says so and le
 scenarios in one go, and one model on both lanes is a consistency
 check that is never counted as a head-to-head. The panel shows what the runner has left to spend, and a
 model leaves the list when its provider's budget is used up. A live race calls paid model APIs, so somebody's
-key pays for it, and the page starts one in two ways. On the project's hosted runner with your own keys, added in
-the key box at the top of the page ([paste a key](#on-the-hosted-page-paste-a-key)): one scenario at a time, no
-sign-in, and none of the runner's own budgets. Or on a runner on your own machine, holding your own key
+key pays for it, and it runs on a runner on your own machine, holding your own key
 ([two commands](#on-your-own-machine-two-commands)), which asks for no sign-in. The page has no sign-in button:
 the hosted runner's own budgets are spent only through an invitation link, for the project's own testing. Until
-keys are added (or such a link is opened) the page contacts no runner.
+such a link is opened the page contacts no runner.
 
 Without a runner the page is a folder of static files. No server, no keys, nothing leaves the tab:
 
@@ -762,8 +734,8 @@ uv run ledger verdict refund-queue --a "haiku 5.5" --b deepseek-v4.1 --store reb
 and twelve more have 12 to 16, enough for a verdict; the rest have met on 2 to 6 worlds per workflow and read
 "not enough evidence", which is the honest reading: more matches turn them into claims. Results hold for the task as tested, in a simulated world; a workflow of yours
 that only resembles one of these four needs its own test. Every verdict from the page and the assistant rests on
-finished, sealed matches. A live race runs on a separate Gladiator runner (the project's hosted one, with a key
-you paste in or by invitation, or your own): the page shows it as it happens, and once its sealed record has joined the
+finished, sealed matches. A live race runs on a separate Gladiator runner (the project's hosted one, by
+invitation, or your own): the page shows it as it happens, and once its sealed record has joined the
 record it counts in the verdict like any other match, so the page's numbers move as races are run. A batch of one model against itself is a consistency check: it counts
 in that model's own fitness and never as a head-to-head. In two of the four (refund queue and incident triage)
 one obstacle was weaker than intended in the versions played here (below).

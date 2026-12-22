@@ -374,14 +374,20 @@ async function searchFlows() {
   drawFlows();
 }
 
-function drawFlows() {
+// What step 1 says above its cards. It offers a live race here only while the page has the key box.
+function drawFlowIntro() {
   const f = state.flows;
   $('flow-intro').textContent =
     (f.unraced
-      ? `Ledger lists ${plural(f.total, 'workflow')}: ${f.recorded} with matches on file, and ${f.unraced} more from the test library that ${keysOffered ? 'you can race live with your own API key' : BOX_OFF.flows}. `
+      ? `Ledger lists ${plural(f.total, 'workflow')}: ${f.recorded} with matches on file, and ${f.unraced} more from the test library${keysOffered ? ' that you can race live with your own API key' : ''}. `
       : `Ledger has matches for ${plural(f.total, 'workflow')}. `) +
     'Pick the one closest to what your agent has to do. ' +
     'If none is close, the answers here do not apply to your flow: it would need its own test.';
+}
+
+function drawFlows() {
+  drawFlowIntro();
+  const f = state.flows;
   const note = $('flow-note');
   // a workflow that shares only a stray word with the description is a weak match, and is shown as one
   const top = Math.max(...f.flows.map((x) => x.score || 0));
@@ -574,7 +580,7 @@ function conditionsFor(options, v) {
 }
 
 // What step 2 says above its models. A test with no match yet can be raced from this page only where the page takes
-// the visitor's keys or is using a runner; otherwise the words say where it can be raced.
+// the visitor's keys or is using a runner; otherwise it says only that nothing is on file.
 function drawModelsIntro() {
   const { flow, models } = state;
   if (!flow) return;
@@ -584,7 +590,7 @@ function drawModelsIntro() {
     : keysOffered || liveModels
       ? `No model has played ${flow.title} (version ${flow.version}) here yet. Pick two models to race on it live with your own API key: ` +
         'the race joins the record as it ends, and every race after it adds to the evidence.'
-      : `No model has played ${flow.title} (version ${flow.version}) here yet. ${BOX_OFF.models}`;
+      : `No model has played ${flow.title} (version ${flow.version}) here yet.`;
 }
 
 function drawFirst() {
@@ -593,11 +599,9 @@ function drawFirst() {
   $('first-list').className = 'options compact';
   if (!models.length && !keyMode && state.flow && state.flow.unraced) {
     // a test with no record yet: the models to pick from are the ones the visitor's keys can race. With no key box
-    // on the page there is nothing to pick and no button: only where the test can be raced
+    // on the page there is nothing to pick, and the page says only that
     if (!keysOffered) {
-      $('first-list').replaceChildren(
-        el('p', { class: 'note', id: 'no-models-yet' }, BOX_OFF.first, el('a', { href: OWN_KEY_README, target: '_blank', rel: 'noopener' }, BOX_OFF.link), '.'),
-      );
+      $('first-list').replaceChildren(el('p', { class: 'note', id: 'no-models-yet' }, 'No matches on this test yet.'));
       return;
     }
     $('first-list').replaceChildren(
@@ -1857,14 +1861,12 @@ let hostedRunner = false; // a runner is named for this page (published with it,
 let keyMode = false;
 const myKeys = new Map(); // provider -> key
 const OWN_KEY_README = 'https://github.com/Loothore907/gladiator-ledger#race-two-models-live-with-your-own-api-key';
-// What the page says of a test with no match yet while it has no key box (`own_keys` off in data/live.json). All of
-// it is here, so the words can be changed in one place.
-const BOX_OFF = {
-  flows: 'you can race on your own machine with your own API key', // step 1: "... more from the test library that ..."
-  models: 'You can race two models on it on your own machine, with your own API key.', // step 2, after "No model has played ..."
-  first: 'No matches on this test yet. You can race it on your own machine with your own API key: two commands, in the README under ', // step 2, in place of the models
-  link: '“Race two models live, with your own API key”', // the link that ends it
-};
+// The sentence that follows every pointer to those commands (legal, 2026-12-22): many tests have levels with planted
+// notes, and a provider may want its own approval first. The README's note above the commands says it in full.
+const PROVIDER_RULES = 'Read the note on provider rules there first.';
+// Races with a visitor's own key are switched off at the runner by leaving out `--own-keys`. The runner's word wins
+// over the page's: these are said when it takes no keys although this page was published with, or still holds, some.
+const KEYS_ARE_OFF = 'Visitors’ API keys are off on this site now.';
 // The four providers a key can be given for, in the order of the key box, with the name the provider's own
 // variable has in a runner's .env (the box says it, so the same key is recognised in both places).
 const KEY_PROVIDERS = [
@@ -1913,6 +1915,7 @@ function findRunner() {
     base = base.replace(/\/$/, '');
     try {
       const options = await (await fetch(`${base}/options`)).json();
+      if (!asked && takesNoKeys(options)) takeKeysAway();
       return { base, options };
     } catch {
       return { base, options: null };
@@ -2122,7 +2125,9 @@ function smallPrint() {
         }, and this page sends nothing you type anywhere${keyMode ? ' except to start a live race' : ''}. ${
           keyMode
             ? 'A live race sends the task, the two models, the settings and your keys to a Gladiator Bench race runner, which spends real money from your keys and does not store them. The cap shown works from our own count. This page keeps your keys in this tab, and a reload keeps them. Closing the tab normally clears them, and “Forget my keys” clears them in this tab. A restored or duplicated tab can still hold a copy.'
-            : `This view cannot start a match: live races run on a separate race runner with your own API key${keysOffered ? ', added at the top of the page' : ''}.`
+            : keysOffered
+              ? 'This view cannot start a match: live races run on a separate race runner with your own API key, added at the top of the page.'
+              : `This view cannot start a match. A live race runs on your own machine with your own API key: two commands, in this project’s README. ${PROVIDER_RULES}`
         }`;
 }
 
@@ -2235,6 +2240,49 @@ async function keysChanged() {
   if (!$('step-verdict').hidden && shown.v) drawLive(shown.v);
 }
 
+// Whether a runner's answer to /options says it plays no race with a visitor's key. An answer that is not a runner's
+// (an error page, a proxy's words) says nothing either way.
+const takesNoKeys = (options) => Boolean(options && Array.isArray(options.tasks)) && !options.own_keys;
+
+// The published runner takes no visitors' keys, whatever this page was published with: the box goes, the keys are
+// cleared from the tab and from memory, and what the page offers is drawn again without them. A visitor who had
+// keys in is told so at the top.
+let keysRefused = false;
+function takeKeysAway() {
+  const had = myKeys.size > 0;
+  keysRefused = true;
+  myKeys.clear();
+  keyStore.set({});
+  keyMode = false;
+  keysOffered = false;
+  wantsRunner = signInOutcome === 'signed' || Boolean(stored.get());
+  if (signInOutcome !== 'signed') liveModels = null;
+  closeKeys();
+  $('keys').hidden = true;
+  $('all-models-row').hidden = true;
+  smallPrint();
+  if (state.flows) drawFlowIntro();
+  if (state.task) drawFirst();
+  if (state.a) drawSecond();
+  if (!had) return;
+  const banner = $('live-banner');
+  banner.textContent = `${KEYS_ARE_OFF} The keys kept in this tab are cleared.`;
+  banner.classList.add('refused');
+  banner.hidden = false;
+}
+
+// Asked again right before a race with keys in it, however long this tab has been open: does the runner still take
+// them? null: it did not answer, or not as a runner does.
+async function stillTakesKeys(base) {
+  try {
+    const response = await fetch(`${base}/options`, { cache: 'no-store' });
+    const options = await response.json();
+    return response.ok && Array.isArray(options.tasks) ? !takesNoKeys(options) : null;
+  } catch {
+    return null;
+  }
+}
+
 // Opens the key box (from the top of the page, or from step 3) with the keys already in, ready to type.
 function openKeys(focus = true) {
   const form = $('keys-form');
@@ -2261,8 +2309,9 @@ function closeKeys() {
 // uses them any more, and the box with "Forget my keys" is not there to clear them.
 async function setUpKeys() {
   const base = await runnerAddress();
-  keysOffered = Boolean((await published()).own_keys) && !askedRunner && Boolean(base);
-  if (!(await published()).own_keys) {
+  const offered = Boolean((await published()).own_keys) && !keysRefused;
+  keysOffered = offered && !askedRunner && Boolean(base);
+  if (!offered) {
     myKeys.clear();
     keyStore.set({});
   }
@@ -2320,7 +2369,7 @@ async function drawLive(v) {
         ? 'A live race calls paid model APIs, so it is paid for with your own API key. Here, the hosted runner plays it with the keys you add in the key box at the top of the page (the button below opens it). Or on your own machine, where the key goes only to its own provider, unless your computer is set to use another address: two commands, in the README under '
         : 'A live race calls paid model APIs, so it runs on your own machine with your own API key: two commands, in the README under ',
       el('a', { href: OWN_KEY_README, target: '_blank', rel: 'noopener' }, '“Race two models live, with your own API key”'),
-      '. Every scenario above is a real recorded race you can replay.',
+      `. ${PROVIDER_RULES} Every scenario above is a real recorded race you can replay.`,
     );
   // Where the runner takes a visitor's own key, that is offered beside it: one button, which opens the key box at
   // the top of the page. Nothing is sent anywhere until keys are added there.
@@ -2440,7 +2489,7 @@ async function drawLive(v) {
           el('strong', null, `Your own ${needed.map(providerName).join(' and ')} API key${needed.length === 1 ? '' : 's'} pay${needed.length === 1 ? 's' : ''} for this race.`),
           ` ${needed.length === 1 ? 'It goes' : 'They go'} to the race runner (${new URL(runner.base).host}) with the race and nowhere else. The runner checks ${needed.length === 1 ? 'it' : 'each'} with ${needed.map(providerName).join(' and ')}, uses ${needed.length === 1 ? 'it' : 'them'} for this one race and drops ${needed.length === 1 ? 'it' : 'them'}: it does not store or log ${needed.length === 1 ? 'it, and it is' : 'them, and they are'} not in the record. This page keeps your keys in this tab, and a reload keeps them. Closing the tab normally clears them, and “Forget my keys” clears them in this tab. A restored or duplicated tab can still hold a copy. If you can, use keys with a small spending limit, and delete them afterwards. Rather not paste a key into a web page? The same race runs on your own machine: `,
           el('a', { href: OWN_KEY_README, target: '_blank', rel: 'noopener' }, 'two commands, in the README'),
-          '. ',
+          `. ${PROVIDER_RULES} `,
           el('button', { type: 'button', id: 'live-edit-keys', class: 'quiet small', onclick: () => openKeys() }, 'Change keys'),
         ),
       )
@@ -2808,6 +2857,29 @@ async function drawLive(v) {
     running = true;
     ready();
     say.textContent = '';
+    if (byKey) {
+      // no key leaves this page unless the runner says, now, that it takes them
+      const takes = await stillTakesKeys(runner.base);
+      if (takes === false) {
+        takeKeysAway();
+        box.replaceChildren(
+          title,
+          el('p', { class: 'finish', id: 'live-keys-off', role: 'status' }, `${KEYS_ARE_OFF} This race did not start: no key was sent for it, nothing was spent, and the keys kept in this tab are cleared.`),
+          closed(),
+        );
+        return;
+      }
+      running = false;
+      ready();
+      if (!document.body.contains(go) || go.disabled) return; // the keys or the pair changed meanwhile
+      if (takes === null) {
+        stage.replaceChildren();
+        say.textContent = 'The race runner is not answering, so this race did not start. No key was sent for it and nothing was spent.';
+        return;
+      }
+      running = true;
+      ready();
+    }
     const lanes = { A: liveLane(a, 'a'), B: liveLane(b, 'b') };
     const starting = 'A new world is being generated and handed to both models. Nothing below is a replay.';
     const opening = el('p', { class: 'note', id: 'live-opening', role: 'status', 'aria-live': 'polite' }, starting);
@@ -4149,7 +4221,7 @@ async function recordArrived(caught) {
     const elsewhere = !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])([:/]|$)/.test(liveRecord.address);
     note.textContent =
       here && elsewhere
-        ? 'This copy of the page runs from your own machine, and the hosted live record only answers the published page. So this is the record as it ships in the repository: complete up to the last import. To race two models live from this copy, with your own API key, start it with “uv run ledger serve --page” beside a runner (the README has both commands).'
+        ? 'This copy of the page runs from your own machine, and the hosted live record only answers the published page. So this is the record as it ships in the repository: complete up to the last import. To race two models live from this copy, with your own API key, start it with “uv run ledger serve --page” beside a runner (the README has both commands). ' + PROVIDER_RULES
         : 'The live record could not be reached just now, so this is the record as this page was published.';
   } else if (!n) {
     note.textContent = 'Live record: connected. Nothing is newer than this page.';
