@@ -1642,7 +1642,10 @@ async function main() {
         if (await heldIn(early)) problems.push('keys are still in the tab after the runner said it takes none');
         if (await early.locator('#keys').isVisible()) problems.push('the key box is still shown after the runner said it takes no keys');
         if (await early.locator('#live-go, #live-own-key-go').count()) problems.push('after the runner said it takes no keys, step 3 still offers a race or asks for a key');
-        if (!(await early.locator('#live-banner').innerText()).startsWith('Visitors’ API keys are off on this site now.')) problems.push('the top of the page does not say that visitor keys are off');
+        const OFF = 'Visitors’ API keys are off on this site now.';
+        const saidIn = async (tab) => [await tab.locator('#live-banner').innerText(), await tab.locator('#live-keys-off').innerText()];
+        const cleared = [`${OFF} The keys kept in this tab are cleared.`, `${OFF} This race did not start: no key was sent for it, nothing was spent, and the keys kept in this tab are cleared.`];
+        if (String(await saidIn(early)) !== String(cleared)) problems.push(`with the keys cleared, the page does not say so in its own words: ${(await saidIn(early)).join(' | ')}`);
         // and with the page still saying yes, keys typed after that are cleared as soon as the runner says no
         await early.reload();
         await early.waitForSelector('#keys-open', { state: 'visible', timeout: 15000 });
@@ -1653,6 +1656,52 @@ async function main() {
         await early.waitForSelector('#keys', { state: 'hidden', timeout: 8000 }).catch(() => problems.push('the page says keys are taken and the runner says not, and the key box stays'));
         if (await heldIn(early)) problems.push('the page says keys are taken and the runner says not, and the keys typed stay in the tab');
         if (carried().length) problems.push(`keys typed on a page whose runner takes none were sent: ${carried().join(', ')}`);
+        // The browser does not let the page clear its storage (it refuses, or does nothing): the keys are still in the
+        // tab, so neither the top of the page nor step 3 may say that they are cleared. Everything else still holds.
+        for (const refuses of [true, false]) {
+          const how = refuses ? 'refuses to clear' : 'does not clear';
+          runner.takesKeys = true;
+          const stuck = await keyContext.newPage();
+          stuck.on('pageerror', (e) => problems.push(`page error when the browser ${how} the keys: ${e.message}`));
+          await stuck.addInitScript((throws) => {
+            const remove = Storage.prototype.removeItem;
+            Storage.prototype.removeItem = function removeItem(name) {
+              if (name !== 'ledger-own-keys') return remove.call(this, name);
+              if (throws) throw new Error('storage is blocked');
+              return undefined;
+            };
+          }, refuses);
+          await stuck.goto(`${origin}${BASE}`);
+          await pickPair(stuck);
+          await stuck.waitForSelector('#live-own-key-go', { timeout: 8000 });
+          await stuck.locator('#live-own-key-go').click();
+          for (const name of names) await stuck.fill(`#key-${name}`, KEYS[name]);
+          await stuck.locator('#keys-save').click();
+          await stuck.waitForSelector('#live-go', { timeout: 8000 });
+          const went = [];
+          stuck.on('request', (r) => (r.url().endsWith('/race') || Object.values(KEYS).some((k) => (r.url() + (r.postData() || '')).includes(k))) && went.push(r.url()));
+          runner.takesKeys = false;
+          await stuck.locator('#live-go').click();
+          await stuck.waitForSelector('#live-keys-off', { timeout: 8000 });
+          if ((await heldIn(stuck)) !== names.length) problems.push(`the keys were cleared after all where the browser ${how} them, so what the page says then was not checked`);
+          const said = await saidIn(stuck);
+          if (String(said) !== String([OFF, `${OFF} This race did not start: no key was sent for it and nothing was spent.`])) problems.push(`where the browser ${how} the keys, the page says: ${said.join(' | ')}`);
+          if (went.length) problems.push(`where the browser ${how} the keys, a race or a key was sent: ${went.join(', ')}`);
+          if (await stuck.locator('#keys').isVisible()) problems.push(`where the browser ${how} the keys, the key box is still shown`);
+          await stuck.close();
+        }
+        // Keys left in a tab go as the page loads, before its graph is built: even where it never can be.
+        server.live = { runner: runnerUrl };
+        const unbuilt = await keyContext.newPage();
+        await unbuilt.route('**/data/rules.json', (route) => route.abort());
+        await unbuilt.goto(`${origin}${BASE}`);
+        await unbuilt.waitForLoadState('networkidle'); // its own clearing has run, so what is put in next is what a reload finds
+        await unbuilt.evaluate((keys) => sessionStorage.setItem('ledger-own-keys', JSON.stringify(keys)), KEYS);
+        if ((await heldIn(unbuilt)) !== Object.keys(KEYS).length) problems.push('the tab did not hold the keys put in it, so clearing them without a graph was not checked');
+        await unbuilt.reload();
+        await unbuilt.waitForFunction(() => document.getElementById('status').textContent.startsWith('The graph could not be built'), null, { timeout: 15000 }).catch(() => problems.push('the page without its rules does not say that the graph could not be built'));
+        await unbuilt.waitForFunction(() => sessionStorage.getItem('ledger-own-keys') === null, null, { timeout: 5000 }).catch(() => problems.push('keys left in a tab stay there when the graph cannot be built'));
+        await unbuilt.close();
         await keyContext.close();
         server.live = null;
         // and a runner that does not take keys is never offered that way

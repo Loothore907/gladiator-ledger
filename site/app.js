@@ -1889,8 +1889,9 @@ const keyStore = {
     try {
       if (Object.keys(keys).length) sessionStorage.setItem(KEYS_STORE, JSON.stringify(keys));
       else sessionStorage.removeItem(KEYS_STORE);
+      return Object.keys(keys).length > 0 || sessionStorage.getItem(KEYS_STORE) === null; // read back: is it gone?
     } catch {
-      /* nothing to keep them in: they last until a reload */
+      return false; // nothing to keep them in (they last until a reload), or they could not be cleared
     }
   },
 };
@@ -2252,7 +2253,7 @@ function takeKeysAway() {
   const had = myKeys.size > 0;
   keysRefused = true;
   myKeys.clear();
-  keyStore.set({});
+  const cleared = keyStore.set({}); // said only where it worked
   keyMode = false;
   keysOffered = false;
   wantsRunner = signInOutcome === 'signed' || Boolean(stored.get());
@@ -2264,11 +2265,12 @@ function takeKeysAway() {
   if (state.flows) drawFlowIntro();
   if (state.task) drawFirst();
   if (state.a) drawSecond();
-  if (!had) return;
+  if (!had) return cleared;
   const banner = $('live-banner');
-  banner.textContent = `${KEYS_ARE_OFF} The keys kept in this tab are cleared.`;
+  banner.textContent = cleared ? `${KEYS_ARE_OFF} The keys kept in this tab are cleared.` : KEYS_ARE_OFF;
   banner.classList.add('refused');
   banner.hidden = false;
+  return cleared;
 }
 
 // Asked again right before a race with keys in it, however long this tab has been open: does the runner still take
@@ -2861,10 +2863,10 @@ async function drawLive(v) {
       // no key leaves this page unless the runner says, now, that it takes them
       const takes = await stillTakesKeys(runner.base);
       if (takes === false) {
-        takeKeysAway();
+        const cleared = takeKeysAway();
         box.replaceChildren(
           title,
-          el('p', { class: 'finish', id: 'live-keys-off', role: 'status' }, `${KEYS_ARE_OFF} This race did not start: no key was sent for it, nothing was spent, and the keys kept in this tab are cleared.`),
+          el('p', { class: 'finish', id: 'live-keys-off', role: 'status' }, `${KEYS_ARE_OFF} This race did not start: no key was sent for it${cleared ? ', nothing was spent, and the keys kept in this tab are cleared' : ' and nothing was spent'}.`),
           closed(),
         );
         return;
@@ -4238,6 +4240,8 @@ async function recordArrived(caught) {
 
 async function start() {
   const status = $('status');
+  // before the graph is built, so keys left in the tab go even if it cannot be, or the visitor leaves first
+  published().then((p) => p.own_keys || keyStore.set({}));
   try {
     ({ ledger, rules, questions: questionsText } = await ledgerReady);
     state.profile = rules.policy.default_profile;
