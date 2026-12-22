@@ -38,8 +38,10 @@ and walks it:
    batch of 10 or 25), and the page says whether the result was in line with the record or against it. The sealed
    result joins the record as the race ends: seconds later it is one more cell in the evidence graph, its world is
    drawn under the rows, and the verdict has been read again with it. (This is the one part that calls a paid
-   model API, so your own API key pays for it: pasted on the hosted page, which uses it for that race and stores
-   it nowhere, or kept on your own machine with the two commands under "Setup" below. The video shows one.)
+   model API, so your own API key pays for it: pasted on the hosted page, or kept on your own machine with the two
+   commands under "Setup" below. The video shows one. On the hosted page, your key stays in your browser tab until
+   you close the tab or press "Forget my keys". It's sent with each race you start and used for that race, and we
+   don't store or log it.)
 6. **Get the spec.** The job and rules as tested, the settings the result holds for, a guardrail for every fault
    the model made (how often, and what to build against it) and for every hazard the test plants,
    and the sealed records behind it.
@@ -146,9 +148,9 @@ Any one key is enough. An OpenRouter key shows the most: the record already hold
 four models, so the race joins one (the README says what the record holds for each key's pairs).
 
 On the page: pick a workflow, two models marked "can race live", and press "Race them live". A race between two
-small models has cost from under a cent to about six cents, depending on the pair; the runner will not spend more than $0.25 on a race between small models,
-$1.00 on one with a mid-tier model in it, or $5.00 in all. The key
-stays on your machine and goes only to its own provider.
+small models has cost from under a cent to about six cents, depending on the pair. By our own count, the runner's
+caps are $0.25 for a race between small models, $1.00 with a mid-tier model in it, and $5.00 in all. The bill can
+go past them. The key stays on your machine and goes only to its own provider.
 
 ## Before and during the contest (the contest opened Nov 11, 2026)
 | When | What |

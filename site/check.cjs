@@ -1605,6 +1605,10 @@ async function main() {
           await pickTwo(tiered, c.task, c.a, c.b).catch((e) => problems.push(`could not pick ${c.a} and ${c.b} on a runner with two budgets: ${e.message.split('\n')[0]}`));
           const said = await tiered.locator('#live-budget').innerText().catch(() => '');
           for (const part of c.parts) if (!said.includes(part)) problems.push(`${c.a} vs ${c.b}: the run box lacks ${JSON.stringify(part)}: ${JSON.stringify(said)}`);
+          // the lines before the button, with an estimate and without one, both say whose count the cap is by
+          const expects = await tiered.locator('#live-expect').innerText().catch(() => '');
+          const capSaid = `$${c.track === 'mid-tier' ? '1.00' : '0.40'}, by our own count`;
+          if (!expects.includes(capSaid)) problems.push(`${c.a} vs ${c.b}: "Before you run" lacks ${JSON.stringify(capSaid)}: ${JSON.stringify(expects)}`);
           if (c.b === NEWCOMER) {
             const card = await tiered.locator('#first-list label', { hasText: 'never-raced' }).innerText().catch(() => '');
             if (!card.includes('not yet tried here')) problems.push(`a model that has never raced here is not marked so: ${JSON.stringify(card)}`);
