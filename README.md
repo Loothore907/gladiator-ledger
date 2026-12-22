@@ -55,9 +55,9 @@ it. There are two ways, and they run the same engine on the same tests.
 - **Where the key goes.** From the page to the race runner (`race.gladiatorbench.com`) inside the request that
   starts the race, and from there to its own provider. The runner checks it with the provider first, which
   costs nothing, uses it for that one race and drops it: it is in no file, log or record. The page keeps your
-  keys in that browser tab only (its session storage): a reload keeps them, closing the tab or the browser
-  forgets them, and **Forget my keys** clears them at once. If you can, use a key with a small spending limit
-  and delete it afterwards.
+  keys in that browser tab, and a reload keeps them. Closing the tab normally clears them, and **Forget my keys**
+  clears them in that tab. A restored or duplicated tab can still hold a copy. If you can, use a key with a small
+  spending limit and delete it afterwards.
 - **What it costs.** The page says before you press: a cap of $0.40, by the engine's own count, for a race between
   small models, and a cap of $1.00, by the engine's own count, for one with a mid-tier model in it. A race between two
   small models has cost from under a cent (Haiku 5.5 against GPT-6 Luna) to about six cents (the two Gemini

@@ -38,8 +38,11 @@ and walks it:
    batch of 10 or 25), and the page says whether the result was in line with the record or against it. The sealed
    result joins the record as the race ends: seconds later it is one more cell in the evidence graph, its world is
    drawn under the rows, and the verdict has been read again with it. (This is the one part that calls a paid
-   model API, so your own API key pays for it: pasted on the hosted page, which uses it for that race and stores
-   it nowhere, or kept on your own machine with the two commands under "Setup" below. The video shows one.)
+   model API, so your own API key pays for it: pasted on the hosted page, or kept on your own machine with the two
+   commands under "Setup" below. The video shows one. On the hosted page, your key is kept in your browser tab. Closing
+   the tab normally clears it, and "Forget my keys" clears it in that tab. A restored or duplicated tab can still
+   hold a copy. Your key is sent with each race you start. Our race runner uses it for that race and doesn't store
+   or log it.)
 6. **Get the spec.** The job and rules as tested, the settings the result holds for, a guardrail for every fault
    the model made (how often, and what to build against it) and for every hazard the test plants,
    and the sealed records behind it.
@@ -120,9 +123,10 @@ own API key"). Two ways, the same engine and tests.
 *On the hosted page.* Open https://ledger.gladiatorbench.com/, add your keys in the key box at the top (any of
 Anthropic, OpenAI, Google Gemini and OpenRouter; one is enough), pick a workflow and two models of those
 providers and press "Race them live". 23 models of four providers. A key goes to the race runner with a race and
-to its provider; it is checked first for nothing, used for the one race and kept in no file, log or record; the
-page holds it in that tab only, through a reload, until the tab is closed. A race has a cap of $0.40
-between small models and $1.00 with a mid-tier one, by the engine's own count, shown before you press.
+to its provider; it is checked first for nothing, used for the one race and kept in no file, log or record. The
+page keeps your keys in that browser tab, and a reload keeps them. Closing the tab normally clears them, and
+"Forget my keys" clears them in that tab. A restored or duplicated tab can still hold a copy. A race has a cap
+of $0.40 between small models and $1.00 with a mid-tier one, by the engine's own count, shown before you press.
 
 *On your own machine,* where the key never leaves it. The race runner is Gladiator, the open engine the matches were played on. It reads the key from
 `.env` in its folder, or from an environment variable of the same name:
@@ -146,9 +150,9 @@ Any one key is enough. An OpenRouter key shows the most: the record already hold
 four models, so the race joins one (the README says what the record holds for each key's pairs).
 
 On the page: pick a workflow, two models marked "can race live", and press "Race them live". A race between two
-small models has cost from under a cent to about six cents, depending on the pair; the runner will not spend more than $0.25 on a race between small models,
-$1.00 on one with a mid-tier model in it, or $5.00 in all. The key
-stays on your machine and goes only to its own provider.
+small models has cost from under a cent to about six cents, depending on the pair. By our own count, the runner's
+caps are $0.25 for a race between small models, $1.00 with a mid-tier model in it, and $5.00 in all. The bill can
+go past them. The key stays on your machine and goes only to its own provider.
 
 ## Before and during the contest (the contest opened Nov 11, 2026)
 | When | What |

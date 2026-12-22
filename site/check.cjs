@@ -1452,6 +1452,8 @@ async function main() {
         const offer = await keyed.locator('#live-soon').innerText();
         if (!offer.includes('key box at the top') || !offer.includes('your own machine')) problems.push(`the note does not offer both ways to race with one's own key: ${JSON.stringify(offer)}`);
         if (!(await keyed.locator('#keys-open').isVisible())) problems.push('the key box at the top of the page has no button to open it');
+        const ownOffer = await keyed.locator('#live-own-key').innerText();
+        if (!ownOffer.includes('This page keeps them in this tab, and sends the ones a race needs to the race runner.')) problems.push(`beside "Add my own API keys" the page does not say where the keys go: ${JSON.stringify(ownOffer)}`);
         // the button in step 3 opens the box at the top: four hidden fields, each named with its .env variable
         await keyed.locator('#live-own-key-go').click();
         await keyed.waitForSelector('#keys-form input', { state: 'visible', timeout: 5000 }).catch(() => problems.push('the button in step 3 did not open the key box'));
@@ -1460,7 +1462,9 @@ async function main() {
         for (const part of ['Anthropic', 'ANTHROPIC_API_KEY', 'OpenAI', 'OPENAI_API_KEY', 'Google Gemini', 'GEMINI_API_KEY', 'OpenRouter', 'OPENROUTER_API_KEY']) {
           if (!form.includes(part)) problems.push(`the key box does not name ${JSON.stringify(part)}`);
         }
-        for (const part of [new URL(runnerUrl).host, 'does not store or log it', 'not in the record', 'this tab only', 'a reload keeps them', 'closing the tab', 'small spending limit', 'your own machine']) {
+        // the same words in all three places: the key box, beside the race button and the small print
+        const KEPT = 'This page keeps your keys in this tab, and a reload keeps them. Closing the tab normally clears them, and “Forget my keys” clears them in this tab. A restored or duplicated tab can still hold a copy.';
+        for (const part of [new URL(runnerUrl).host, 'does not store or log it', 'not in the record', KEPT, 'use keys with a small spending limit, and delete them afterwards', 'your own machine']) {
           if (!form.includes(part)) problems.push(`what happens to a key is not said in the key box (${JSON.stringify(part)}): ${JSON.stringify(form.slice(0, 300))}`);
         }
         // none typed: at least one is asked for, and nothing is sent
@@ -1497,7 +1501,7 @@ async function main() {
         if (await keyed.locator('#live-go').isDisabled()) problems.push('the race button stays off with every key in');
         if (await keyed.locator('#live input:not([type="checkbox"])').count()) problems.push('step 3 still asks for keys typed there');
         const told = await keyed.locator('#live-keys').innerText();
-        for (const part of [new URL(runnerUrl).host, 'does not store or log them', 'not in the record', 'this tab only', 'small spending limit', 'your own machine']) {
+        for (const part of [new URL(runnerUrl).host, fields === 1 ? 'does not store or log it, and it is not in the record' : 'does not store or log them, and they are not in the record', KEPT, 'small spending limit', 'your own machine']) {
           if (!told.includes(part)) problems.push(`what happens to the keys is not said beside the race (${JSON.stringify(part)}): ${JSON.stringify(told.slice(0, 300))}`);
         }
         const limits = await keyed.locator('#live-budget').innerText();
@@ -1527,7 +1531,8 @@ async function main() {
         }, Object.values(KEYS));
         if (kept.leaked) problems.push('a key the visitor typed is kept in local storage, the address, the page or the report');
         if (kept.inSession !== fields) problems.push('the keys are not kept in the tab’s session storage, so a reload would ask for them again');
-        if (!(await keyed.locator('#foot-view').innerText()).includes('does not store them. The cap shown works from our own count.')) problems.push('the small print of an own-key race does not say what happens to the keys');
+        const smallPrint = await keyed.locator('#foot-view').innerText();
+        for (const part of ['does not store them. The cap shown works from our own count.', KEPT]) if (!smallPrint.includes(part)) problems.push(`the small print of an own-key race does not say what happens to the keys (${JSON.stringify(part)}): ${JSON.stringify(smallPrint)}`);
         // this race ran on the runner the page was published with, so it joins the public record, and the question
         // before leaving it says so (a race on a runner on the visitor's own machine is checked above, and says not)
         let hostedQuestion = '';
@@ -1542,6 +1547,15 @@ async function main() {
         await pickPair(keyed);
         await keyed.waitForSelector('#live-go', { timeout: 8000 }).catch(() => problems.push('after a reload the visitor’s keys were lost'));
         if (!(await keyed.locator('#keys-summary').innerText()).includes('Your keys are in')) problems.push('after a reload the key box does not say the keys are in');
+        // two models of one provider need one key, and the words beside the race speak of one
+        const single = [pair.a, pair.b].find((m) => m.split(':')[0] === NEWCOMER.split(':')[0]);
+        if (!single) problems.push('no model of the pair shares a provider with the newcomer, so the words for a race on one key were not checked');
+        else {
+          await keyed.locator(`#first-list input[value="${single}"]`).check();
+          await pickSecond(keyed, NEWCOMER);
+          const one = 'does not store or log it, and it is not in the record';
+          await keyed.waitForFunction((said) => (document.getElementById('live-keys') || { innerText: '' }).innerText.includes(said), one, { timeout: 8000 }).catch(() => problems.push(`a race on one key does not speak of one key (${JSON.stringify(one)})`));
+        }
         // another tab does not have them (session storage is the tab's own)
         const other = await keyContext.newPage();
         await other.goto(`${origin}${BASE}`);
@@ -1605,6 +1619,10 @@ async function main() {
           await pickTwo(tiered, c.task, c.a, c.b).catch((e) => problems.push(`could not pick ${c.a} and ${c.b} on a runner with two budgets: ${e.message.split('\n')[0]}`));
           const said = await tiered.locator('#live-budget').innerText().catch(() => '');
           for (const part of c.parts) if (!said.includes(part)) problems.push(`${c.a} vs ${c.b}: the run box lacks ${JSON.stringify(part)}: ${JSON.stringify(said)}`);
+          // the lines before the button, with an estimate and without one, both say whose count the cap is by
+          const expects = await tiered.locator('#live-expect').innerText().catch(() => '');
+          const capSaid = `$${c.track === 'mid-tier' ? '1.00' : '0.40'}, by our own count`;
+          if (!expects.includes(capSaid)) problems.push(`${c.a} vs ${c.b}: "Before you run" lacks ${JSON.stringify(capSaid)}: ${JSON.stringify(expects)}`);
           if (c.b === NEWCOMER) {
             const card = await tiered.locator('#first-list label', { hasText: 'never-raced' }).innerText().catch(() => '');
             if (!card.includes('not yet tried here')) problems.push(`a model that has never raced here is not marked so: ${JSON.stringify(card)}`);
