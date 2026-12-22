@@ -55,11 +55,11 @@ hidden fields, Anthropic, OpenAI, Google Gemini and OpenRouter, each named with 
 filled and at least one to race, with what happens to a key said in full beside them. With keys in, step 2 lists
 the models of those providers only (a box shows the rest, as record only), the live panel names any key a pair
 still needs, and its "Add my own API keys" button opens the same box. A key goes to the runner inside the request
-that starts a race, for the providers that race needs, and is kept nowhere else but this tab's session storage: a
-reload keeps it, closing the tab or the browser forgets it, and "Forget my keys" clears it at once. Never in local
-storage, the address, the page or a report. Such a race is one scenario (no batches), needs no sign-in and
-touches none of the runner's budgets; the panel shows its cap and how many one visitor may start in an hour. A
-key the provider refuses comes back as the runner's own sentence, with nothing run. For a published runner the
+that starts a race, for the providers that race needs. The page keeps your keys in that browser tab, and a reload
+keeps them. Closing the tab normally clears them, and "Forget my keys" clears them in that tab. A restored or
+duplicated tab can still hold a copy. They are never in local storage, the address, the page or a report. Such a
+race is one scenario (no batches), needs no sign-in and touches none of the runner's budgets; the panel shows its cap
+and how many one visitor may start in an hour. A key the provider refuses comes back as the runner's own sentence, with nothing run. For a published runner the
 page learns that it takes keys from `"own_keys": true` in `data/live.json`, so it can show the box without
 contacting the runner first; nothing is sent until keys are added. Without that entry, or with a runner named in
 the address (`?runner=`, which pays with the key it holds), the box is not shown.

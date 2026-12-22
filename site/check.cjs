@@ -1460,7 +1460,9 @@ async function main() {
         for (const part of ['Anthropic', 'ANTHROPIC_API_KEY', 'OpenAI', 'OPENAI_API_KEY', 'Google Gemini', 'GEMINI_API_KEY', 'OpenRouter', 'OPENROUTER_API_KEY']) {
           if (!form.includes(part)) problems.push(`the key box does not name ${JSON.stringify(part)}`);
         }
-        for (const part of [new URL(runnerUrl).host, 'does not store or log it', 'not in the record', 'this tab only', 'a reload keeps them', 'closing the tab', 'small spending limit', 'your own machine']) {
+        // the same words in all three places: the key box, beside the race button and the small print
+        const KEPT = 'This page keeps your keys in this tab. Closing the tab normally clears them, and “Forget my keys” clears them in this tab. A restored or duplicated tab can still hold a copy.';
+        for (const part of [new URL(runnerUrl).host, 'does not store or log it', 'not in the record', KEPT, 'small spending limit', 'your own machine']) {
           if (!form.includes(part)) problems.push(`what happens to a key is not said in the key box (${JSON.stringify(part)}): ${JSON.stringify(form.slice(0, 300))}`);
         }
         // none typed: at least one is asked for, and nothing is sent
@@ -1497,7 +1499,7 @@ async function main() {
         if (await keyed.locator('#live-go').isDisabled()) problems.push('the race button stays off with every key in');
         if (await keyed.locator('#live input:not([type="checkbox"])').count()) problems.push('step 3 still asks for keys typed there');
         const told = await keyed.locator('#live-keys').innerText();
-        for (const part of [new URL(runnerUrl).host, 'does not store or log them', 'not in the record', 'this tab only', 'small spending limit', 'your own machine']) {
+        for (const part of [new URL(runnerUrl).host, 'does not store or log them', 'not in the record', KEPT, 'small spending limit', 'your own machine']) {
           if (!told.includes(part)) problems.push(`what happens to the keys is not said beside the race (${JSON.stringify(part)}): ${JSON.stringify(told.slice(0, 300))}`);
         }
         const limits = await keyed.locator('#live-budget').innerText();
@@ -1527,7 +1529,8 @@ async function main() {
         }, Object.values(KEYS));
         if (kept.leaked) problems.push('a key the visitor typed is kept in local storage, the address, the page or the report');
         if (kept.inSession !== fields) problems.push('the keys are not kept in the tab’s session storage, so a reload would ask for them again');
-        if (!(await keyed.locator('#foot-view').innerText()).includes('does not store them. The cap shown works from our own count.')) problems.push('the small print of an own-key race does not say what happens to the keys');
+        const smallPrint = await keyed.locator('#foot-view').innerText();
+        for (const part of ['does not store them. The cap shown works from our own count.', KEPT]) if (!smallPrint.includes(part)) problems.push(`the small print of an own-key race does not say what happens to the keys (${JSON.stringify(part)}): ${JSON.stringify(smallPrint)}`);
         // this race ran on the runner the page was published with, so it joins the public record, and the question
         // before leaving it says so (a race on a runner on the visitor's own machine is checked above, and says not)
         let hostedQuestion = '';
