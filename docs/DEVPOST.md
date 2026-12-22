@@ -128,7 +128,7 @@ page keeps your keys in that browser tab, and a reload keeps them. Closing the t
 "Forget my keys" clears them in that tab. A restored or duplicated tab can still hold a copy. A race has a cap
 of $0.40 between small models and $1.00 with a mid-tier one, by the engine's own count, shown before you press.
 
-*On your own machine,* where the key never leaves it. The race runner is Gladiator, the open engine the matches were played on. It reads the key from
+*On your own machine,* where the key goes only to its own provider, unless your computer is set to use another address. The race runner is Gladiator, the open engine the matches were played on. It reads the key from
 `.env` in its folder, or from an environment variable of the same name:
 ```
 git clone https://github.com/Loothore907/gladiator-core && cd gladiator-core && uv sync
@@ -152,7 +152,7 @@ four models, so the race joins one (the README says what the record holds for ea
 On the page: pick a workflow, two models marked "can race live", and press "Race them live". A race between two
 small models has cost from under a cent to about six cents, depending on the pair. By our own count, the runner's
 caps are $0.25 for a race between small models, $1.00 with a mid-tier model in it, and $5.00 in all. The bill can
-go past them. The key stays on your machine and goes only to its own provider.
+go past them. The key stays on your machine and goes only to its own provider, unless your computer is set to use another address.
 
 ## Before and during the contest (the contest opened Nov 11, 2026)
 | When | What |
