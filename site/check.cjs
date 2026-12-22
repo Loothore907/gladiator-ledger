@@ -418,8 +418,10 @@ async function main() {
     const explained = { attempts: 0 }; // attempts without the right result that the click-through saw explained
     const slowest = { ms: 0, what: '' };
     // The test library's tests with no match on file yet (data/library.json) are listed after the ones with matches,
-    // and say so. With no key in and no runner, such a test has no model to pick: it asks for a key instead, and
-    // the click-through below is for the workflows with a record.
+    // and say so. The page is published without the key box, so such a test has no model to pick: it says the test
+    // can be raced on the visitor's own machine, links to the commands, and has no button that would open a box
+    // that is not there. (Published with the box, it asks for a key: checked with a runner that takes them, below.)
+    // The click-through below is for the workflows with a record.
     const library = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'library.json'), 'utf8')).tests;
     const recordedTests = new Set((await page.evaluate(() => window.ledgerDemo.flows(null))).flows.map((x) => x.test));
     const unraced = library.filter((t) => !recordedTests.has(t.test));
@@ -427,6 +429,8 @@ async function main() {
     if (allFlowCards !== recordedTests.size + unraced.length) {
       problems.push(`step 1 lists ${allFlowCards} workflows; the record has ${recordedTests.size} and the library ${unraced.length} more`);
     }
+    const unracedOffer = await page.locator('#flow-intro').innerText();
+    if (unraced.length && !unracedOffer.includes('on your own machine')) problems.push(`step 1 offers a live race on this page, which has no key box: ${JSON.stringify(unracedOffer)}`);
     for (const t of unraced) {
       const card = page.locator('#flow-cards button', { hasText: t.title }).last();
       if (!(await card.count())) {
@@ -435,9 +439,17 @@ async function main() {
       }
       if (!(await card.innerText()).includes('no match on file yet')) problems.push(`the card for ${t.test} does not say it has no match on file yet`);
       await card.click();
-      const asks = await page.waitForSelector('#no-models-yet', { timeout: 5000 }).then(() => true, () => false);
-      if (!asks) problems.push(`choosing ${t.test}, with no record and no key, does not ask for a key`);
-      else if (!(await page.locator('#no-models-yet button').count())) problems.push(`choosing ${t.test} gives no button to add a key`);
+      const says = await page.waitForSelector('#no-models-yet', { timeout: 5000 }).then((note) => note.innerText(), () => null);
+      if (says === null) problems.push(`choosing ${t.test}, with no record and no key box, does not say where it can be raced`);
+      else {
+        if (!says.includes('on your own machine')) problems.push(`choosing ${t.test} does not say it can be raced on the visitor's own machine: ${JSON.stringify(says)}`);
+        if (/at the top of the page/.test(says)) problems.push(`choosing ${t.test} points to a key box that is not on the page: ${JSON.stringify(says)}`);
+        if (await page.locator('#no-models-yet button').count()) problems.push(`choosing ${t.test} gives a button for a key box that is not on the page`);
+        const commands = await page.locator('#no-models-yet a').getAttribute('href', { timeout: 2000 }).catch(() => null);
+        if (!commands || !commands.endsWith('#race-two-models-live-with-your-own-api-key')) problems.push(`choosing ${t.test} does not link to the README's own-key commands: ${commands}`);
+      }
+      const intro = await page.locator('#models-intro').innerText();
+      if (!intro.includes('on your own machine')) problems.push(`step 2 for ${t.test} offers a race on this page, which has no key box: ${JSON.stringify(intro)}`);
     }
     const flowCount = allFlowCards - unraced.length; // the workflows with a record come first
     if (!flowCount) problems.push('the page lists no flows to click');
@@ -1030,11 +1042,13 @@ async function main() {
           if (!headings.includes(heading)) problems.push(`the page links to a README heading that is not there: #${heading}`);
         }
         // Bring-your-own-key is the pattern (owner, 2026-11-28): no sign-in button, no code box, and nothing says
-        // the hosted runner is by invitation. Where the page was published with a runner that takes a visitor's
-        // keys (no runner in the address), the key box is at the top; with a runner in the address it is not.
+        // the hosted runner is by invitation. The page is published without the key box (`own_keys` off in
+        // data/live.json), so it is not at the top and nothing offers it; with a runner in the address it never is.
         if (/invitation/i.test(closed)) problems.push(`${who}, the page still says the hosted runner is by invitation: ${JSON.stringify(closed)}`);
         if (await live.locator('#judge-open, #judge-dialog, #judge-code').count()) problems.push(`${who}, the page still has a sign-in button or a code box`);
-        if ((await live.locator('#keys').isVisible()) === Boolean(query)) problems.push(`${who}, the key box at the top is ${query ? 'shown for a runner named in the address' : 'not shown on the published page'}`);
+        if (await live.locator('#keys').isVisible()) problems.push(`${who}, the key box is at the top of a page that takes no keys`);
+        if (await live.locator('#live-own-key-go').count()) problems.push(`${who}, step 3 has a button for a key box that is not on the page`);
+        if (closed.includes('key box at the top')) problems.push(`${who}, step 3 points to a key box that is not on the page: ${JSON.stringify(closed)}`);
         // the site bar, as on gladiatorbench.com and the app (owner, 2026-12-19): the brand goes home, Hackathon entry
         // (this page) is marked as open, Sign in goes to the app, and the links fold into a Menu only on a phone
         if ((await live.locator('.site-nav a.brand').getAttribute('href')) !== 'https://gladiatorbench.com/') problems.push(`${who}, the brand at the top does not go back to gladiatorbench.com`);
@@ -1561,6 +1575,13 @@ async function main() {
         await other.goto(`${origin}${BASE}`);
         await pickPair(other);
         await other.waitForSelector('#live-own-key-go', { timeout: 8000 }).catch(() => problems.push('a new tab already holds the keys typed in another'));
+        // and there a test with no match yet asks for a key, with a button that opens the box
+        for (const t of unraced.slice(0, 1)) {
+          await other.locator('#flow-cards button', { hasText: t.title }).last().click();
+          await other.waitForSelector('#no-models-yet button', { timeout: 5000 }).catch(() => problems.push(`with the key box on the page, choosing ${t.test} gives no button to add a key`));
+          await other.locator('#no-models-yet button').click({ timeout: 2000 }).catch(() => {});
+          if (!(await other.locator('#keys-form').isVisible())) problems.push(`with the key box on the page, the button for ${t.test} does not open it`);
+        }
         await other.close();
         // "Forget my keys": gone from the tab at once, and the page is the public one again
         await keyed.locator('#keys-forget').click();
@@ -1568,6 +1589,31 @@ async function main() {
         const forgotten = await keyed.evaluate((keys) => keys.filter((k) => JSON.stringify(Object.entries(sessionStorage)).includes(k)).length, Object.values(KEYS));
         if (forgotten) problems.push('"Forget my keys" left them in the tab’s session storage');
         if (await keyed.locator('#all-models-row').isVisible()) problems.push('with no keys in, step 2 still narrows the list to keyed models');
+        // The page is published again without the key box, while a tab still holds keys typed into the old one: when
+        // that tab loads the page, the box is gone, the keys are cleared from it, nothing asks for one and the
+        // runner is not contacted.
+        const left = await keyContext.newPage();
+        left.on('pageerror', (e) => problems.push(`page error with the key box taken away: ${e.message}`));
+        await left.goto(`${origin}${BASE}`);
+        await left.waitForSelector('#keys-open', { state: 'visible', timeout: 15000 });
+        await left.locator('#keys-open').click();
+        for (const name of names) await left.fill(`#key-${name}`, KEYS[name]);
+        await left.locator('#keys-save').click();
+        await left.waitForSelector('#keys-forget', { state: 'visible', timeout: 5000 });
+        const heldIn = (tab) => tab.evaluate((keys) => keys.filter((k) => JSON.stringify([Object.entries(sessionStorage), Object.entries(localStorage)]).includes(k)).length, Object.values(KEYS));
+        if ((await heldIn(left)) !== names.length) problems.push('the tab did not hold the keys typed in it, so clearing them was not checked');
+        await left.waitForLoadState('networkidle');
+        server.live = { runner: runnerUrl, own_keys: false };
+        const toRunner = [];
+        left.on('request', (r) => r.url().startsWith(runnerUrl) && toRunner.push(r.url()));
+        await left.reload();
+        await pickPair(left);
+        await left.waitForSelector('#live-soon', { timeout: 8000 }).catch(() => problems.push('with the key box taken away, step 3 does not say where a live race can be run'));
+        if (await left.locator('#keys').isVisible()) problems.push('the key box is still on a page published without it');
+        if (await heldIn(left)) problems.push('keys typed before the key box was taken away are still in the tab');
+        if (await left.locator('#live-go, #live-own-key-go').count()) problems.push('with the key box taken away, step 3 still offers a race or asks for a key');
+        if (await left.locator('#all-models-row').isVisible()) problems.push('with the key box taken away, step 2 still narrows the list to keyed models');
+        if (toRunner.length) problems.push(`with the key box taken away, a tab that held keys contacted the runner: ${toRunner.join(', ')}`);
         await keyContext.close();
         server.live = null;
         // and a runner that does not take keys is never offered that way

@@ -378,7 +378,7 @@ function drawFlows() {
   const f = state.flows;
   $('flow-intro').textContent =
     (f.unraced
-      ? `Ledger lists ${plural(f.total, 'workflow')}: ${f.recorded} with matches on file, and ${f.unraced} more from the test library that you can race live with your own API key. `
+      ? `Ledger lists ${plural(f.total, 'workflow')}: ${f.recorded} with matches on file, and ${f.unraced} more from the test library that ${keysOffered ? 'you can race live with your own API key' : BOX_OFF.flows}. `
       : `Ledger has matches for ${plural(f.total, 'workflow')}. `) +
     'Pick the one closest to what your agent has to do. ' +
     'If none is close, the answers here do not apply to your flow: it would need its own test.';
@@ -510,11 +510,6 @@ async function chooseFlow(flow) {
   for (const m of models) if (m.display_name) names.set(m.model, m.display_name);
   $('step-models').hidden = false;
   $('step-verdict').hidden = true;
-  $('models-intro').textContent = flow.unraced
-    ? `No model has played ${flow.title} (version ${flow.version}) here yet. Pick two models to race on it live with your own API key: ` +
-      'the race joins the record as it ends, and every race after it adds to the evidence.'
-    : `${plural(models.length, 'model')} have judged pairs on ${flow.title} (version ${flow.version}). ` +
-      'Pick the two you are choosing between. A record is shown where there is one; it never limits what you can pick.';
   drawFirst();
   $('second-model').hidden = true;
   $('step-models').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -578,11 +573,33 @@ function conditionsFor(options, v) {
   return fromRecord >= need ? { ...tracks[fromRecord], why: 'record' } : { ...tracks[need], why: 'fit' };
 }
 
+// What step 2 says above its models. A test with no match yet can be raced from this page only where the page takes
+// the visitor's keys or is using a runner; otherwise the words say where it can be raced.
+function drawModelsIntro() {
+  const { flow, models } = state;
+  if (!flow) return;
+  $('models-intro').textContent = !flow.unraced
+    ? `${plural(models.length, 'model')} have judged pairs on ${flow.title} (version ${flow.version}). ` +
+      'Pick the two you are choosing between. A record is shown where there is one; it never limits what you can pick.'
+    : keysOffered || liveModels
+      ? `No model has played ${flow.title} (version ${flow.version}) here yet. Pick two models to race on it live with your own API key: ` +
+        'the race joins the record as it ends, and every race after it adds to the evidence.'
+      : `No model has played ${flow.title} (version ${flow.version}) here yet. ${BOX_OFF.models}`;
+}
+
 function drawFirst() {
+  drawModelsIntro();
   const models = availableModels().sort((x, y) => y.pairs - x.pairs || (x.model < y.model ? -1 : 1));
   $('first-list').className = 'options compact';
   if (!models.length && !keyMode && state.flow && state.flow.unraced) {
-    // a test with no record yet: the models to pick from are the ones the visitor's keys can race
+    // a test with no record yet: the models to pick from are the ones the visitor's keys can race. With no key box
+    // on the page there is nothing to pick and no button: only where the test can be raced
+    if (!keysOffered) {
+      $('first-list').replaceChildren(
+        el('p', { class: 'note', id: 'no-models-yet' }, BOX_OFF.first, el('a', { href: OWN_KEY_README, target: '_blank', rel: 'noopener' }, BOX_OFF.link), '.'),
+      );
+      return;
+    }
     $('first-list').replaceChildren(
       el(
         'p',
@@ -1840,6 +1857,14 @@ let hostedRunner = false; // a runner is named for this page (published with it,
 let keyMode = false;
 const myKeys = new Map(); // provider -> key
 const OWN_KEY_README = 'https://github.com/Loothore907/gladiator-ledger#race-two-models-live-with-your-own-api-key';
+// What the page says of a test with no match yet while it has no key box (`own_keys` off in data/live.json). All of
+// it is here, so the words can be changed in one place.
+const BOX_OFF = {
+  flows: 'you can race on your own machine with your own API key', // step 1: "... more from the test library that ..."
+  models: 'You can race two models on it on your own machine, with your own API key.', // step 2, after "No model has played ..."
+  first: 'No matches on this test yet. You can race it on your own machine with your own API key: two commands, in the README under ', // step 2, in place of the models
+  link: '“Race two models live, with your own API key”', // the link that ends it
+};
 // The four providers a key can be given for, in the order of the key box, with the name the provider's own
 // variable has in a runner's .env (the box says it, so the same key is recognised in both places).
 const KEY_PROVIDERS = [
@@ -2231,10 +2256,16 @@ function closeKeys() {
 
 // The box is offered where the page was published with a runner that takes visitors' keys (`own_keys` in
 // data/live.json), and not on a page pointed at a runner of the visitor's own (that one pays with the key it
-// holds). Keys kept from earlier in this tab are put back, so a reload does not ask for them again.
+// holds). Keys kept from earlier in this tab are put back, so a reload does not ask for them again. On a page
+// published without the box, keys left in the tab from when it had one are cleared as the page loads: nothing here
+// uses them any more, and the box with "Forget my keys" is not there to clear them.
 async function setUpKeys() {
   const base = await runnerAddress();
   keysOffered = Boolean((await published()).own_keys) && !askedRunner && Boolean(base);
+  if (!(await published()).own_keys) {
+    myKeys.clear();
+    keyStore.set({});
+  }
   if (!keysOffered) return;
   $('keys').hidden = false;
   $('keys-host').textContent = new URL(base).host;
