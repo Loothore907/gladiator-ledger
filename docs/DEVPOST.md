@@ -1,3 +1,6 @@
+Update, December 2026: the hosted page no longer takes visitors' API keys. The text, pictures and video below
+describe the version we entered, and some of what they say about keys and spending limits is out of date.
+
 # Devpost submission text (draft for the owner to paste and edit)
 
 The form asks for a title, a description of what it does and why it is useful, the repository link, setup

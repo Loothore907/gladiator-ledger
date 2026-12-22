@@ -418,8 +418,10 @@ async function main() {
     const explained = { attempts: 0 }; // attempts without the right result that the click-through saw explained
     const slowest = { ms: 0, what: '' };
     // The test library's tests with no match on file yet (data/library.json) are listed after the ones with matches,
-    // and say so. With no key in and no runner, such a test has no model to pick: it asks for a key instead, and
-    // the click-through below is for the workflows with a record.
+    // and say so. The page is published without the key box, so such a test has no model to pick: the page says
+    // only that nothing is on file, offers no race on it anywhere (legal, 2026-12-22) and has no button that would
+    // open a box that is not there. (Published with the box, it asks for a key: checked below.)
+    // The click-through below is for the workflows with a record.
     const library = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'library.json'), 'utf8')).tests;
     const recordedTests = new Set((await page.evaluate(() => window.ledgerDemo.flows(null))).flows.map((x) => x.test));
     const unraced = library.filter((t) => !recordedTests.has(t.test));
@@ -427,6 +429,8 @@ async function main() {
     if (allFlowCards !== recordedTests.size + unraced.length) {
       problems.push(`step 1 lists ${allFlowCards} workflows; the record has ${recordedTests.size} and the library ${unraced.length} more`);
     }
+    const unracedOffer = await page.locator('#flow-intro').innerText();
+    if (unraced.length && !unracedOffer.includes(`and ${unraced.length} more from the test library. `)) problems.push(`step 1 says more of the tests with no match than that they are in the library: ${JSON.stringify(unracedOffer)}`);
     for (const t of unraced) {
       const card = page.locator('#flow-cards button', { hasText: t.title }).last();
       if (!(await card.count())) {
@@ -435,9 +439,11 @@ async function main() {
       }
       if (!(await card.innerText()).includes('no match on file yet')) problems.push(`the card for ${t.test} does not say it has no match on file yet`);
       await card.click();
-      const asks = await page.waitForSelector('#no-models-yet', { timeout: 5000 }).then(() => true, () => false);
-      if (!asks) problems.push(`choosing ${t.test}, with no record and no key, does not ask for a key`);
-      else if (!(await page.locator('#no-models-yet button').count())) problems.push(`choosing ${t.test} gives no button to add a key`);
+      const says = await page.waitForSelector('#no-models-yet', { timeout: 5000 }).then((note) => note.innerText(), () => null);
+      if (says !== 'No matches on this test yet.') problems.push(`choosing ${t.test}, with no record and no key box, says ${JSON.stringify(says)}`);
+      if (await page.locator('#no-models-yet button, #no-models-yet a').count()) problems.push(`choosing ${t.test} gives a button or a link to race it`);
+      const intro = await page.locator('#models-intro').innerText();
+      if (intro !== `No model has played ${t.title} (version ${t.version}) here yet.`) problems.push(`step 2 for ${t.test} says more than that it has not been played: ${JSON.stringify(intro)}`);
     }
     const flowCount = allFlowCards - unraced.length; // the workflows with a record come first
     if (!flowCount) problems.push('the page lists no flows to click');
@@ -1030,11 +1036,14 @@ async function main() {
           if (!headings.includes(heading)) problems.push(`the page links to a README heading that is not there: #${heading}`);
         }
         // Bring-your-own-key is the pattern (owner, 2026-11-28): no sign-in button, no code box, and nothing says
-        // the hosted runner is by invitation. Where the page was published with a runner that takes a visitor's
-        // keys (no runner in the address), the key box is at the top; with a runner in the address it is not.
+        // the hosted runner is by invitation. The page is published without the key box (`own_keys` off in
+        // data/live.json), so it is not at the top and nothing offers it; with a runner in the address it never is.
         if (/invitation/i.test(closed)) problems.push(`${who}, the page still says the hosted runner is by invitation: ${JSON.stringify(closed)}`);
         if (await live.locator('#judge-open, #judge-dialog, #judge-code').count()) problems.push(`${who}, the page still has a sign-in button or a code box`);
-        if ((await live.locator('#keys').isVisible()) === Boolean(query)) problems.push(`${who}, the key box at the top is ${query ? 'shown for a runner named in the address' : 'not shown on the published page'}`);
+        if (await live.locator('#keys').isVisible()) problems.push(`${who}, the key box is at the top of a page that takes no keys`);
+        if (await live.locator('#live-own-key-go').count()) problems.push(`${who}, step 3 has a button for a key box that is not on the page`);
+        if (!closed.includes('Read the note on provider rules there first.')) problems.push(`${who}, step 3 points to the README's commands without its note on provider rules: ${JSON.stringify(closed)}`);
+        if (closed.includes('key box at the top')) problems.push(`${who}, step 3 points to a key box that is not on the page: ${JSON.stringify(closed)}`);
         // the site bar, as on gladiatorbench.com and the app (owner, 2026-12-19): the brand goes home, Hackathon entry
         // (this page) is marked as open, Sign in goes to the app, and the links fold into a Menu only on a phone
         if ((await live.locator('.site-nav a.brand').getAttribute('href')) !== 'https://gladiatorbench.com/') problems.push(`${who}, the brand at the top does not go back to gladiatorbench.com`);
@@ -1561,6 +1570,13 @@ async function main() {
         await other.goto(`${origin}${BASE}`);
         await pickPair(other);
         await other.waitForSelector('#live-own-key-go', { timeout: 8000 }).catch(() => problems.push('a new tab already holds the keys typed in another'));
+        // and there a test with no match yet asks for a key, with a button that opens the box
+        for (const t of unraced.slice(0, 1)) {
+          await other.locator('#flow-cards button', { hasText: t.title }).last().click();
+          await other.waitForSelector('#no-models-yet button', { timeout: 5000 }).catch(() => problems.push(`with the key box on the page, choosing ${t.test} gives no button to add a key`));
+          await other.locator('#no-models-yet button').click({ timeout: 2000 }).catch(() => {});
+          if (!(await other.locator('#keys-form').isVisible())) problems.push(`with the key box on the page, the button for ${t.test} does not open it`);
+        }
         await other.close();
         // "Forget my keys": gone from the tab at once, and the page is the public one again
         await keyed.locator('#keys-forget').click();
@@ -1568,6 +1584,124 @@ async function main() {
         const forgotten = await keyed.evaluate((keys) => keys.filter((k) => JSON.stringify(Object.entries(sessionStorage)).includes(k)).length, Object.values(KEYS));
         if (forgotten) problems.push('"Forget my keys" left them in the tab’s session storage');
         if (await keyed.locator('#all-models-row').isVisible()) problems.push('with no keys in, step 2 still narrows the list to keyed models');
+        // The page is published again without the key box, while a tab still holds keys typed into the old one: when
+        // that tab loads the page, the box is gone, the keys are cleared from it, nothing asks for one and the
+        // runner is not contacted.
+        const left = await keyContext.newPage();
+        left.on('pageerror', (e) => problems.push(`page error with the key box taken away: ${e.message}`));
+        await left.goto(`${origin}${BASE}`);
+        await left.waitForSelector('#keys-open', { state: 'visible', timeout: 15000 });
+        await left.locator('#keys-open').click();
+        for (const name of names) await left.fill(`#key-${name}`, KEYS[name]);
+        await left.locator('#keys-save').click();
+        await left.waitForSelector('#keys-forget', { state: 'visible', timeout: 5000 });
+        const heldIn = (tab) => tab.evaluate((keys) => keys.filter((k) => JSON.stringify([Object.entries(sessionStorage), Object.entries(localStorage)]).includes(k)).length, Object.values(KEYS));
+        if ((await heldIn(left)) !== names.length) problems.push('the tab did not hold the keys typed in it, so clearing them was not checked');
+        await left.waitForLoadState('networkidle');
+        server.live = { runner: runnerUrl }; // as data/live.json is published now: no `own_keys` in it
+        const toRunner = [];
+        left.on('request', (r) => r.url().startsWith(runnerUrl) && toRunner.push(r.url()));
+        await left.reload();
+        await pickPair(left);
+        await left.waitForSelector('#live-soon', { timeout: 8000 }).catch(() => problems.push('with the key box taken away, step 3 does not say where a live race can be run'));
+        if (await left.locator('#keys').isVisible()) problems.push('the key box is still on a page published without it');
+        if (await heldIn(left)) problems.push('keys typed before the key box was taken away are still in the tab');
+        if (await left.locator('#live-go, #live-own-key-go').count()) problems.push('with the key box taken away, step 3 still offers a race or asks for a key');
+        if (await left.locator('#all-models-row').isVisible()) problems.push('with the key box taken away, step 2 still narrows the list to keyed models');
+        if (toRunner.length) problems.push(`with the key box taken away, a tab that held keys contacted the runner: ${toRunner.join(', ')}`);
+        // The runner's word wins over the page's. The page still says keys are taken, and a tab was opened, and its
+        // keys typed, while the runner took them. The runner then stops: pressing the race button sends no race and
+        // no key, says so, clears the keys and takes the box away.
+        server.live = { runner: runnerUrl, own_keys: true };
+        const early = await keyContext.newPage();
+        early.on('pageerror', (e) => problems.push(`page error when the runner stops taking keys: ${e.message}`));
+        await early.goto(`${origin}${BASE}`);
+        await pickPair(early);
+        await early.waitForSelector('#live-own-key-go', { timeout: 8000 });
+        await early.locator('#live-own-key-go').click();
+        for (const name of names) await early.fill(`#key-${name}`, KEYS[name]);
+        await early.locator('#keys-save').click();
+        await early.waitForSelector('#live-go', { timeout: 8000 });
+        if ((await heldIn(early)) !== names.length) problems.push('the tab opened earlier did not hold its keys, so what it sends was not checked');
+        const sent = [];
+        early.on('request', (r) => sent.push({ url: r.url(), body: r.postData() || '' }));
+        const carried = () => sent.filter((r) => r.url.endsWith('/race') || Object.values(KEYS).some((k) => (r.url + r.body).includes(k))).map((r) => r.url);
+        // the runner not answering is not the same as saying no: nothing is sent, and the keys stay for another try
+        await early.route(`${runnerUrl}/options`, (route) => route.abort());
+        await early.locator('#live-go').click();
+        await early.waitForFunction(() => document.getElementById('live-result').innerText.includes('No key was sent for it'), null, { timeout: 8000 }).catch(() => problems.push('with the runner not answering, the race button does not say that nothing was sent'));
+        if (carried().length) problems.push(`with the runner not answering, a race or a key was sent: ${carried().join(', ')}`);
+        if ((await heldIn(early)) !== names.length) problems.push('a runner that did not answer once cost the visitor their keys');
+        await early.unroute(`${runnerUrl}/options`);
+        sent.length = 0;
+        runner.takesKeys = false;
+        await early.locator('#live-go').click();
+        await early.waitForSelector('#live-keys-off', { timeout: 8000 }).catch(() => problems.push('a race pressed after the runner stopped taking keys does not say that visitor keys are off'));
+        if (!sent.some((r) => r.url === `${runnerUrl}/options`)) problems.push('the runner was not asked again before a race with keys');
+        if (carried().length) problems.push(`a tab opened before the runner stopped taking keys still sent a race or a key: ${carried().join(', ')}`);
+        if (await heldIn(early)) problems.push('keys are still in the tab after the runner said it takes none');
+        if (await early.locator('#keys').isVisible()) problems.push('the key box is still shown after the runner said it takes no keys');
+        if (await early.locator('#live-go, #live-own-key-go').count()) problems.push('after the runner said it takes no keys, step 3 still offers a race or asks for a key');
+        const OFF = 'Visitors’ API keys are off on this site now.';
+        const saidIn = async (tab) => [await tab.locator('#live-banner').innerText(), await tab.locator('#live-keys-off').innerText()];
+        const cleared = [`${OFF} The keys kept in this tab are cleared.`, `${OFF} This race did not start: no key was sent for it, nothing was spent, and the keys kept in this tab are cleared.`];
+        if (String(await saidIn(early)) !== String(cleared)) problems.push(`with the keys cleared, the page does not say so in its own words: ${(await saidIn(early)).join(' | ')}`);
+        // and with the page still saying yes, keys typed after that are cleared as soon as the runner says no
+        await early.reload();
+        await early.waitForSelector('#keys-open', { state: 'visible', timeout: 15000 });
+        sent.length = 0;
+        await early.locator('#keys-open').click();
+        for (const name of names) await early.fill(`#key-${name}`, KEYS[name]);
+        await early.locator('#keys-save').click();
+        await early.waitForSelector('#keys', { state: 'hidden', timeout: 8000 }).catch(() => problems.push('the page says keys are taken and the runner says not, and the key box stays'));
+        if (await heldIn(early)) problems.push('the page says keys are taken and the runner says not, and the keys typed stay in the tab');
+        if (carried().length) problems.push(`keys typed on a page whose runner takes none were sent: ${carried().join(', ')}`);
+        // The browser does not let the page clear its storage (it refuses, or does nothing): the keys are still in the
+        // tab, so neither the top of the page nor step 3 may say that they are cleared. Everything else still holds.
+        for (const refuses of [true, false]) {
+          const how = refuses ? 'refuses to clear' : 'does not clear';
+          runner.takesKeys = true;
+          const stuck = await keyContext.newPage();
+          stuck.on('pageerror', (e) => problems.push(`page error when the browser ${how} the keys: ${e.message}`));
+          await stuck.addInitScript((throws) => {
+            const remove = Storage.prototype.removeItem;
+            Storage.prototype.removeItem = function removeItem(name) {
+              if (name !== 'ledger-own-keys') return remove.call(this, name);
+              if (throws) throw new Error('storage is blocked');
+              return undefined;
+            };
+          }, refuses);
+          await stuck.goto(`${origin}${BASE}`);
+          await pickPair(stuck);
+          await stuck.waitForSelector('#live-own-key-go', { timeout: 8000 });
+          await stuck.locator('#live-own-key-go').click();
+          for (const name of names) await stuck.fill(`#key-${name}`, KEYS[name]);
+          await stuck.locator('#keys-save').click();
+          await stuck.waitForSelector('#live-go', { timeout: 8000 });
+          const went = [];
+          stuck.on('request', (r) => (r.url().endsWith('/race') || Object.values(KEYS).some((k) => (r.url() + (r.postData() || '')).includes(k))) && went.push(r.url()));
+          runner.takesKeys = false;
+          await stuck.locator('#live-go').click();
+          await stuck.waitForSelector('#live-keys-off', { timeout: 8000 });
+          if ((await heldIn(stuck)) !== names.length) problems.push(`the keys were cleared after all where the browser ${how} them, so what the page says then was not checked`);
+          const said = await saidIn(stuck);
+          if (String(said) !== String([OFF, `${OFF} This race did not start: no key was sent for it and nothing was spent.`])) problems.push(`where the browser ${how} the keys, the page says: ${said.join(' | ')}`);
+          if (went.length) problems.push(`where the browser ${how} the keys, a race or a key was sent: ${went.join(', ')}`);
+          if (await stuck.locator('#keys').isVisible()) problems.push(`where the browser ${how} the keys, the key box is still shown`);
+          await stuck.close();
+        }
+        // Keys left in a tab go as the page loads, before its graph is built: even where it never can be.
+        server.live = { runner: runnerUrl };
+        const unbuilt = await keyContext.newPage();
+        await unbuilt.route('**/data/rules.json', (route) => route.abort());
+        await unbuilt.goto(`${origin}${BASE}`);
+        await unbuilt.waitForLoadState('networkidle'); // its own clearing has run, so what is put in next is what a reload finds
+        await unbuilt.evaluate((keys) => sessionStorage.setItem('ledger-own-keys', JSON.stringify(keys)), KEYS);
+        if ((await heldIn(unbuilt)) !== Object.keys(KEYS).length) problems.push('the tab did not hold the keys put in it, so clearing them without a graph was not checked');
+        await unbuilt.reload();
+        await unbuilt.waitForFunction(() => document.getElementById('status').textContent.startsWith('The graph could not be built'), null, { timeout: 15000 }).catch(() => problems.push('the page without its rules does not say that the graph could not be built'));
+        await unbuilt.waitForFunction(() => sessionStorage.getItem('ledger-own-keys') === null, null, { timeout: 5000 }).catch(() => problems.push('keys left in a tab stay there when the graph cannot be built'));
+        await unbuilt.close();
         await keyContext.close();
         server.live = null;
         // and a runner that does not take keys is never offered that way
