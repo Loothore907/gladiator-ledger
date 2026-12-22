@@ -2030,7 +2030,7 @@ function allowanceText(session) {
   if (typeof session.left_usd === 'number') {
     const lastDay = session.until_unix ? new Date((session.until_unix - 1) * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }) : null;
     const until = lastDay ? `, and it works through ${lastDay} (UTC)` : '';
-    return ` This invitation has $${fixed(session.left_usd, 2)} left of $${fixed(session.budget_usd, 2)}${until}. A race sets its cap aside while it runs and is counted at what it cost.`;
+    return ` This invitation has $${fixed(session.left_usd, 2)} left of $${fixed(session.budget_usd, 2)}${until}. A race sets its cap aside while it runs and is counted at what it cost, by our own count.`;
   }
   return session.races_left === null || session.races_left === undefined ? '' : ` ${plural(session.races_left, 'live race')} left on this sign-in.`;
 }
@@ -2088,7 +2088,7 @@ function smallPrint() {
   if (!foot) return;
   foot.textContent =
     signInOutcome === 'signed'
-      ? `${ownRunner ? `This page can start live runs on the race runner at ${ownRunner}, which asks for no sign-in.` : 'You are signed in for live runs.'} Verdicts rest on recorded matches you can replay here. A live run you start calls the real models and spends real money ${ownRunner ? 'through the API key that runner holds, within the limits shown' : 'from the live budgets shown'}, and sends the runner only the task, the two models${ownRunner ? ' and the settings' : ', the settings and your sign-in'}. ${
+      ? `${ownRunner ? `This page can start live runs on the race runner at ${ownRunner}, which asks for no sign-in.` : 'You are signed in for live runs.'} Verdicts rest on recorded matches you can replay here. A live run you start calls the real models and spends real money ${ownRunner ? 'through the API key that runner holds, with limits that work from our own count' : 'from the live budgets shown'}, and sends the runner only the task, the two models${ownRunner ? ' and the settings' : ', the settings and your sign-in'}. ${
           liveRecord.address ? 'Its sealed result joins Ledger’s live record as soon as the runner files it.' : 'Its sealed result shows at once and joins the verdict after the next import.'
         } A race at other conditions is kept on file but left out of this verdict.`
       : `Verdicts come from recorded matches you can replay here${
@@ -2548,12 +2548,13 @@ async function drawLive(v) {
     if (byKey) {
       // none of the runner's budgets is touched: what bounds the race is its cap, and how many one visitor may start
       const mine = options.own_keys || ownOffer;
-      money.replaceChildren(`${budget}One race has a $${fixed(played.cap_usd_per_race ?? mine.cap_usd_per_race, 2)} cap, by our own count, paid from your own key and from no budget of this runner. It can go past that, and your provider may charge more than we count. It starts ${mine.per_hour} such races an hour for one visitor.`);
+      money.replaceChildren(`${budget}One race has a $${fixed(played.cap_usd_per_race ?? mine.cap_usd_per_race, 2)} cap, by our own count, paid from your own key and from no budget of this runner. It can go past that, and your provider may charge more than we count. This runner starts ${mine.per_hour} such races an hour for one visitor.`);
       return;
     }
-    // what the runner may spend: its cap on one race, and what is left of its limit on everything, where it has one
+    // what the runner may spend: its cap on one race, and what is left of its limit on everything, where it has one.
+    // On a runner of the visitor's own their key pays, so the page says a race can go past its cap, as it does above.
     const raceCap = played.cap_usd_per_race ?? options.cap_usd_per_race;
-    const cap = raceCap ? `${budget}One race has a $${fixed(raceCap, 2)} cap, by our own count. ` : '';
+    const cap = raceCap ? `${budget}One race has a $${fixed(raceCap, 2)} cap, by our own count. ${ownRunner ? 'It can go past that, and your provider may charge more than we count. ' : ''}` : '';
     const total = options.total ? `This runner has $${fixed(options.total.left_usd, 2)} left of its $${fixed(options.total.limit_usd, 2)} cap, by our own count. ` : '';
     money.replaceChildren(
       cap,
@@ -3880,7 +3881,7 @@ function drawVerdict(spec, v) {
       el('li', null, 'Model: ', spec.chosen ? [shortName(spec.chosen), ' (', el('code', null, spec.chosen), ')'] : 'none chosen (see the verdict).'),
       el('li', null, `Reasoning effort: ${one(st.effort)}`),
       el('li', null, `Output limit per call: ${one(st.max_output_tokens)} tokens`),
-      el('li', null, `Hard budget per attempt: $${one(st.attempt_budget_usd, true)}`),
+      el('li', null, `Budget per attempt: $${one(st.attempt_budget_usd, true)}`),
       el('li', null, `Difficulty level: ${one(st.difficulty)}; action budget ${st.action_budget || 'not recorded'}`),
     ),
     bp.modelled_on ? el('p', { class: 'note' }, `The test is modelled on: ${bp.modelled_on}.`) : null,

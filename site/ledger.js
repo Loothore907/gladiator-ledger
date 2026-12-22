@@ -1418,7 +1418,7 @@ RETURN mt.key AS match ORDER BY match`;
       spec.chosen ? `- Model: \`${spec.chosen}\`` : '- Model: none chosen (see the decision).',
       `- Reasoning effort: ${one(st.effort)}`,
       `- Output limit per call: ${one(st.max_output_tokens)} tokens`,
-      `- Hard budget per attempt: $${one(st.attempt_budget_usd, true)}`,
+      `- Budget per attempt: $${one(st.attempt_budget_usd, true)}`,
       `- Difficulty level: ${one(st.difficulty)}; action budget ${st.action_budget || 'not recorded'}`,
       '',
     );

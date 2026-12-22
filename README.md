@@ -99,7 +99,7 @@ It says which models it can offer and stays running, on this machine only (`http
 keys in `.env` you can race across providers: the pair in the table further down, Claude Haiku 5.5 against
 DeepSeek V4.1 Flash, needs the Anthropic and the OpenRouter key.
 
-`--track` gives the runner a second budget. Each attempt of a test has a hard budget, and a model that runs out of it
+`--track` gives the runner a second budget. Each attempt of a test has a budget, and a model that runs out of it
 is recorded as not finishing. Small models are raced under $0.12 an attempt (a race has a cap of $0.25, by the
 engine's own count); a pair with a mid-tier model in it under $0.40 (a cap of $1.00, by the engine's own count), which
 is the budget such a model can finish within and the one its recorded matches were played under. The page picks the
@@ -486,7 +486,7 @@ One document in four layers:
 - **Decision.** The answer to act on (here: use Haiku; both are fit and it did the task better), each model's
   fitness with its reasons, the pair counts, and the comparison.
 - **Blueprint.** The job and the rules exactly as tested, the tools the flow needs, the settings the result holds
-  for (reasoning effort, output limit, a hard budget of $0.12 per attempt), and the guardrails, in two tables.
+  for (reasoning effort, output limit, a budget of $0.12 per attempt), and the guardrails, in two tables.
   First **what went wrong in practice**: every fault the chosen model made on the task (a wrong decision, with
   the mix-up it was; items left undone; an attempt that stopped before finishing), in how many of its attempts,
   at the level your tolerance gives it, with a guard to build against it. Then **a row for every hazard the

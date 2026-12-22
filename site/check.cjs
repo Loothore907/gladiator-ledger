@@ -1392,11 +1392,11 @@ async function main() {
         await pickPair(own);
         await own.waitForSelector('#live-go', { timeout: 5000 }).catch(() => problems.push('a runner that asks for no sign-in did not open live races'));
         const limits = await own.locator('#live-budget').innerText();
-        for (const part of ['One race has a $0.25 cap, by our own count.', 'This runner has $5.00 left of its $5.00 cap, by our own count.']) {
+        for (const part of ['One race has a $0.25 cap, by our own count. It can go past that, and your provider may charge more than we count.', 'This runner has $5.00 left of its $5.00 cap, by our own count.']) {
           if (!limits.includes(part)) problems.push(`the run box of an own runner lacks ${JSON.stringify(part)}: ${JSON.stringify(limits)}`);
         }
         const print = await own.locator('#foot-view').innerText();
-        for (const part of ['asks for no sign-in', 'real money', 'the API key that runner holds']) if (!print.includes(part)) problems.push(`the small print of a page using an own runner lacks ${JSON.stringify(part)}`);
+        for (const part of ['asks for no sign-in', 'real money', 'the API key that runner holds, with limits that work from our own count']) if (!print.includes(part)) problems.push(`the small print of a page using an own runner lacks ${JSON.stringify(part)}`);
         if (print.includes('your sign-in')) problems.push('the small print says a sign-in is sent to a runner that asks for none');
         await own.locator('#live-go').click();
         await own.waitForFunction(() => document.getElementById('live-result').innerText.startsWith('Live,'), null, { timeout: 10000 }).catch(() => problems.push('a race on an own runner never reported a result'));
@@ -1501,7 +1501,7 @@ async function main() {
           if (!told.includes(part)) problems.push(`what happens to the keys is not said beside the race (${JSON.stringify(part)}): ${JSON.stringify(told.slice(0, 300))}`);
         }
         const limits = await keyed.locator('#live-budget').innerText();
-        for (const part of ['One race has a $0.40 cap, by our own count, paid from your own key', 'It can go past that, and your provider may charge more than we count.', '12 such races an hour']) if (!limits.includes(part)) problems.push(`the limits of an own-key race lack ${JSON.stringify(part)}: ${JSON.stringify(limits)}`);
+        for (const part of ['One race has a $0.40 cap, by our own count, paid from your own key', 'It can go past that, and your provider may charge more than we count.', 'This runner starts 12 such races an hour']) if (!limits.includes(part)) problems.push(`the limits of an own-key race lack ${JSON.stringify(part)}: ${JSON.stringify(limits)}`);
         if (limits.includes('OpenRouter $')) problems.push('an own-key race is shown the runner’s own budgets, which it does not touch');
         if ((await keyed.locator('#live-runs, #live-who').count()) !== 0) problems.push('an own-key race offers batches, which the runner does not play with a visitor’s key');
         if (!(await keyed.locator('#first-list label', { hasText: 'can race live' }).count())) problems.push('with keys in, step 2 does not say which models can race live');

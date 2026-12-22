@@ -354,7 +354,7 @@ def markdown(spec: dict) -> str:
         f"- Model: `{spec['chosen']}`" if spec["chosen"] else "- Model: none chosen (see the decision).",
         f"- Reasoning effort: {_one(st['effort'])}",
         f"- Output limit per call: {_one(st['max_output_tokens'])} tokens",
-        f"- Hard budget per attempt: ${_one(st['attempt_budget_usd'])}",
+        f"- Budget per attempt: ${_one(st['attempt_budget_usd'])}",
         f"- Difficulty level: {_one(st['difficulty'])}; action budget {st.get('action_budget') or 'not recorded'}",
         "",
     ]
