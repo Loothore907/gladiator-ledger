@@ -1832,9 +1832,10 @@ let hostedRunner = false; // a runner is named for this page (published with it,
 // A race the visitor pays for with their own API keys, on a runner that takes them (`own_keys` in its /options, and
 // in data/live.json so the page can offer it without contacting the runner first). The keys are typed once, in the
 // key box at the top of the page (owner, 2026-11-28: four fields, any number filled, at least one to race), and
-// kept in this tab's session storage only: a reload keeps them, closing the tab or the browser forgets them, and
-// "Forget my keys" clears them at once. They are never in local storage, the address, the page or a report, and
-// they leave the tab only inside the request that starts a race, which carries the key of each provider it needs.
+// kept in this tab's session storage only: a reload keeps them, closing the tab normally clears them; a restored or
+// duplicated tab can still hold a copy. "Forget my keys" clears them in the tab it is pressed in. They are never in
+// local storage, the address, the page or a report, and they leave the tab only inside the request that starts a
+// race, which carries the key of each provider it needs.
 // With keys in, step 2 lists the models of those providers only (a box there shows the rest, as record only).
 let keyMode = false;
 const myKeys = new Map(); // provider -> key
@@ -2095,7 +2096,7 @@ function smallPrint() {
           liveRecord.address ? ' (newer ones from Ledger’s public live record)' : ''
         }, and this page sends nothing you type anywhere${keyMode ? ' except to start a live race' : ''}. ${
           keyMode
-            ? 'A live race sends the task, the two models, the settings and your keys to a Gladiator Bench race runner, which spends real money from your keys and does not store them. The cap shown works from our own count. This page keeps your keys in this tab. Closing the tab normally clears them, and “Forget my keys” clears them in this tab. A restored or duplicated tab can still hold a copy.'
+            ? 'A live race sends the task, the two models, the settings and your keys to a Gladiator Bench race runner, which spends real money from your keys and does not store them. The cap shown works from our own count. This page keeps your keys in this tab, and a reload keeps them. Closing the tab normally clears them, and “Forget my keys” clears them in this tab. A restored or duplicated tab can still hold a copy.'
             : `This view cannot start a match: live races run on a separate race runner with your own API key${keysOffered ? ', added at the top of the page' : ''}.`
         }`;
 }
@@ -2297,7 +2298,7 @@ async function drawLive(v) {
       'p',
       { class: 'note', id: 'live-own-key' },
       el('button', { type: 'button', id: 'live-own-key-go', class: 'small', onclick: () => openKeys() }, 'Add my own API keys'),
-      ' Your keys pay, race by race, and they stay in this tab. What happens to them is said in full beside the fields.',
+      ' Your keys pay, race by race. This page keeps them in this tab, and sends the ones a race needs to the race runner. What happens to them is said in full beside the fields.',
     );
   if (!runner) {
     box.replaceChildren(title, closed(keysOffered), keysOffered ? ownKeyOffer() : null);
@@ -2406,7 +2407,7 @@ async function drawLive(v) {
           'p',
           { class: 'note' },
           el('strong', null, `Your own ${needed.map(providerName).join(' and ')} API key${needed.length === 1 ? '' : 's'} pay${needed.length === 1 ? 's' : ''} for this race.`),
-          ` ${needed.length === 1 ? 'It goes' : 'They go'} to the race runner (${new URL(runner.base).host}) with the race and nowhere else. The runner checks ${needed.length === 1 ? 'it' : 'each'} with ${needed.map(providerName).join(' and ')}, uses ${needed.length === 1 ? 'it' : 'them'} for this one race and drops ${needed.length === 1 ? 'it' : 'them'}: it does not store or log them, and they are not in the record. This page keeps your keys in this tab. Closing the tab normally clears them, and “Forget my keys” clears them in this tab. A restored or duplicated tab can still hold a copy. If you can, use keys with a small spending limit, and delete them afterwards. Rather not paste a key into a web page? The same race runs on your own machine: `,
+          ` ${needed.length === 1 ? 'It goes' : 'They go'} to the race runner (${new URL(runner.base).host}) with the race and nowhere else. The runner checks ${needed.length === 1 ? 'it' : 'each'} with ${needed.map(providerName).join(' and ')}, uses ${needed.length === 1 ? 'it' : 'them'} for this one race and drops ${needed.length === 1 ? 'it' : 'them'}: it does not store or log ${needed.length === 1 ? 'it, and it is' : 'them, and they are'} not in the record. This page keeps your keys in this tab, and a reload keeps them. Closing the tab normally clears them, and “Forget my keys” clears them in this tab. A restored or duplicated tab can still hold a copy. If you can, use keys with a small spending limit, and delete them afterwards. Rather not paste a key into a web page? The same race runs on your own machine: `,
           el('a', { href: OWN_KEY_README, target: '_blank', rel: 'noopener' }, 'two commands, in the README'),
           '. ',
           el('button', { type: 'button', id: 'live-edit-keys', class: 'quiet small', onclick: () => openKeys() }, 'Change keys'),

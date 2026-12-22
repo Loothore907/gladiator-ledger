@@ -39,7 +39,7 @@ and walks it:
    result joins the record as the race ends: seconds later it is one more cell in the evidence graph, its world is
    drawn under the rows, and the verdict has been read again with it. (This is the one part that calls a paid
    model API, so your own API key pays for it: pasted on the hosted page, or kept on your own machine with the two
-   commands under "Setup" below. The video shows one. On the hosted page: Your key is kept in your browser tab. Closing
+   commands under "Setup" below. The video shows one. On the hosted page, your key is kept in your browser tab. Closing
    the tab normally clears it, and "Forget my keys" clears it in that tab. A restored or duplicated tab can still
    hold a copy. Your key is sent with each race you start. Our race runner uses it for that race and doesn't store
    or log it.)
