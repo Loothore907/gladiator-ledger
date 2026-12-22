@@ -128,7 +128,7 @@ page keeps your keys in that browser tab, and a reload keeps them. Closing the t
 "Forget my keys" clears them in that tab. A restored or duplicated tab can still hold a copy. A race has a cap
 of $0.40 between small models and $1.00 with a mid-tier one, by the engine's own count, shown before you press.
 
-*On your own machine,* where the key never leaves it. The race runner is Gladiator, the open engine the matches were played on. It reads the key from
+*On your own machine,* where the key goes only to its own provider. The race runner is Gladiator, the open engine the matches were played on. It reads the key from
 `.env` in its folder, or from an environment variable of the same name:
 ```
 git clone https://github.com/Loothore907/gladiator-core && cd gladiator-core && uv sync

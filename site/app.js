@@ -2286,7 +2286,7 @@ async function drawLive(v) {
       'p',
       { class: 'note', id: 'live-soon' },
       canKey
-        ? 'A live race calls paid model APIs, so it is paid for with your own API key. Here, the hosted runner plays it with the keys you add in the key box at the top of the page (the button below opens it). Or on your own machine, where the key never leaves it: two commands, in the README under '
+        ? 'A live race calls paid model APIs, so it is paid for with your own API key. Here, the hosted runner plays it with the keys you add in the key box at the top of the page (the button below opens it). Or on your own machine, where the key goes only to its own provider: two commands, in the README under '
         : 'A live race calls paid model APIs, so it runs on your own machine with your own API key: two commands, in the README under ',
       el('a', { href: OWN_KEY_README, target: '_blank', rel: 'noopener' }, '“Race two models live, with your own API key”'),
       '. Every scenario above is a real recorded race you can replay.',
