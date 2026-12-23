@@ -1,6 +1,6 @@
 // The page: starts the engine worker, exposes window.ledgerDemo, and draws the three steps.
 
-import { ANSWER_KEYS, chance, costMarkdown, createLedger, ended, evidenceMarkdown, expandSteps, guardNotes, keyOf, recordKind, specJson, sureAt, wentWrongLines, whatWentWrong } from './ledger.js';
+import { ANSWER_KEYS, chance, costMarkdown, createLedger, ended, evidenceMarkdown, expandSteps, guardNotes, keyOf, leanChance, recordKind, specJson, sureAt, wentWrongLines, whatWentWrong } from './ledger.js';
 import { fixed, percent, str } from './pyformat.js';
 
 // ---- the worker -------------------------------------------------------------------------------------------
@@ -2713,7 +2713,7 @@ async function drawLive(v) {
         : r.verdict === 'better'
           ? `On this tested workflow the record favours ${shortName(r.better)}: it won ${r.wins[r.better]} of their ${r.pairs} scenarios.`
           : r.verdict === 'leaning'
-            ? `On this tested workflow the record leans to ${shortName(r.better)} (${r.wins[r.better]} of ${r.pairs}), not settled.`
+            ? `On this tested workflow the record leans to ${shortName(r.better)} (${splitOf(r)}), not settled: ${leanChance(r.p_value)}.`
             : `On this tested workflow the record names no favourite between them (${r.wins[a]} to ${r.wins[b]} over ${plural(r.pairs, 'scenario')}).`) +
       ' Now put that to the test: one new scenario, generated this minute, never seen by either model.';
   };
@@ -3070,7 +3070,7 @@ function batchBand(x) {
     { class: 'band win', id: 'batch-band' },
     el('p', { class: 'band-kind' }, 'Winner of this live batch'),
     el('p', { class: 'headline' }, `${shortName(winner)} won ${won} of ${x.pairs} scenarios${x.pairs < x.runs ? ' both played' : ''}`),
-    el('p', null, `It did this task better than ${shortName(loser)} (${lost} won${x.ties ? `, ${x.ties} level` : ''}) in this test, with these settings: ${batchSettings(x)}, the same scenario for both each time.`),
+    el('p', null, `${x.p_value < rules.clear_p ? 'It did this task better' : 'It won more of these scenarios'} than ${shortName(loser)} (${lost} won${x.ties ? `, ${x.ties} level` : ''}) in this test, with these settings: ${batchSettings(x)}, the same scenario for both each time.`),
     warn,
     el('p', { class: 'small' }, `Between two equally good models, a split this lopsided would happen ${chance(x.p_value)} of the time.`),
   );
@@ -3617,7 +3617,9 @@ function liveReport(record, a, b, title, v) {
     `- In the count: ${winner ? `\`${winner}\` took this scenario` : 'no winner'}.`,
     v.verdict === 'no data'
       ? '- The record holds no match between these two on this task: this is the first evidence.'
-      : `- On this tested workflow the record ${v.better ? `${v.verdict === 'better' ? 'favours' : 'leans to'} \`${v.better}\` (${v.wins[v.better]} of ${v.pairs} scenarios)` : `names no favourite (${v.wins[a]} to ${v.wins[b]})`}.`,
+      : v.verdict === 'leaning'
+        ? `- On this tested workflow the record leans to \`${v.better}\` (${splitOf(v)}), not settled: ${leanChance(v.p_value)}.`
+        : `- On this tested workflow the record ${v.better ? `favours \`${v.better}\` (${v.wins[v.better]} of ${v.pairs} scenarios)` : `names no favourite (${v.wins[a]} to ${v.wins[b]})`}.`,
     `- Sealed record \`${body.run_id}\`, seal \`${str(record.sha256).slice(0, 16)}\`${body.engine_commit ? `, engine commit \`${str(body.engine_commit).slice(0, 7)}\`` : ''}.`,
     '',
     '## What each model did and what it cost',
@@ -3676,8 +3678,8 @@ function consistencyRows(v, a, b) {
 
 // The small note at the top of a pair that has met (owner, 2026-11-29). It is not the verdict: the finish line of a
 // race is. Where the record already settles which of the two wins head to head (enough scenarios, rules.min_pairs,
-// and a split two equal models would rarely give, the verdict's own "better"), it says so and that a race can be
-// skipped; it never stops one. Below that it says only how far the record has got.
+// and a split two equal models would rarely give, the verdict's own "better"), it says so and gives the
+// count, never that a race can be skipped. Below that it says only how far the record has got.
 function testedNote(v) {
   const { a, b } = v;
   const ran = plural(v.pairs, 'scenario');
@@ -3691,8 +3693,7 @@ function testedNote(v) {
       ? el(
           'p',
           null,
-          `We have raced this pair on this task ${plural(v.pairs, 'time')}, and ${shortName(v.better)} won ${v.wins[v.better]} of them against ${shortName(other)}. ` +
-            'Unless you have specific tolerance needs, there is no need to race these two head to head: you can save your API credits.',
+          `We have raced this pair on this task ${plural(v.pairs, 'time')}, and ${shortName(v.better)} won ${v.wins[v.better]} of them against ${shortName(other)}.`,
         )
       : el(
           'p',
@@ -3703,6 +3704,14 @@ function testedNote(v) {
         ),
   );
 }
+
+// What every chance leaves out (the README says the same, in the same words, under its four results).
+const CHANCE_NOTE =
+  'Each chance is worked out as if the number of scenarios had been fixed beforehand. In fact, scenarios were added over time, ' +
+  'and many pairs were compared, so a result near the 5% line is less certain than its figure suggests.';
+
+// The split a chance is worked out from, the higher count first: scenarios with no winner are not in it.
+const splitOf = (v) => `${Math.max(v.wins[v.a], v.wins[v.b])} to ${Math.min(v.wins[v.a], v.wins[v.b])}`;
 
 function fightCard(spec, v) {
   const { a, b } = v;
@@ -3855,7 +3864,7 @@ function fightCard(spec, v) {
   const kind = { use: 'win', 'only one fit': 'win', 'both fit': 'even', 'neither fit': 'stop', 'not settled': 'even', 'one settled': v.headline.startsWith('Use ') ? 'win' : 'even' }[v.outcome];
   const versus = {
     better: `Head to head, ${shortName(v.better)} won ${v.wins[v.better]} of ${v.pairs} scenarios. A split that lopsided between two equal models would happen ${chance(v.p_value)} of the time.`,
-    leaning: `Head to head, ${shortName(v.better)} won ${v.wins[v.better]} of ${v.pairs} scenarios: ahead, but a split like that happens by chance ${percent(v.p_value)} of the time, so it is not settled.`,
+    leaning: `Head to head, ${shortName(v.better)} won ${splitOf(v)}: ahead, not settled. ${leanChance(v.p_value).replace(/^a/, 'A')}.`,
     'no real difference shown': v.wins[a] === v.wins[b]
       ? `Head to head they split the ${v.pairs} scenarios ${v.wins[a]} to ${v.wins[b]}.`
       : `Head to head they split the ${v.pairs} scenarios ${v.wins[a]} to ${v.wins[b]}: two equal models split at least that unevenly ${percent(v.p_value)} of the time, so neither is ahead.`,
@@ -3909,6 +3918,10 @@ function fightCard(spec, v) {
   // verdict, then whose tolerance it was read at and the counts behind it. A visitor who changes a level far
   // down the counts sees what it did to the answer in one line right there, and the band above says it in full.
   const echo = el('p', { class: 'note center', id: 'verdict-echo' }, `At ${v.profile} tolerance, with these levels: ${plainNames(v.headline, ids)}`);
+  // How far to trust a chance, wherever step 3 gives one: straight under the line that repeats the headline, so it
+  // is never folded away with the counts. A level score and a thin one give no chance.
+  const chanceNote =
+    v.wins[a] !== v.wins[b] && v.verdict !== 'not enough evidence' ? el('p', { class: 'note center', id: 'chance-note' }, CHANCE_NOTE) : null;
   // What went wrong, scenario by scenario, in the head-to-head scenarios above: the counts say how often a fault
   // showed, this says which scenario and what it was. The number is the scenario's place in the graph's rows.
   const went = v.went_wrong || [];
@@ -3944,7 +3957,7 @@ function fightCard(spec, v) {
     wentWrong,
     proof,
   );
-  return { answer: [card, testedNote(v), tolerance, echo, headToHead], headToHead, stage, graphs };
+  return { answer: [card, testedNote(v), tolerance, echo, chanceNote, headToHead], headToHead, stage, graphs };
 }
 
 function drawVerdict(spec, v) {

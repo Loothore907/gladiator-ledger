@@ -661,7 +661,7 @@ button:not(.quiet):not(.card):hover:enabled { filter: brightness(1.12); }
 .tolerance legend { margin-bottom: 6px; }
 .tolerance .option.compact { padding: 6px 10px; }
 .tolerance .option.compact .sub { font-size: 12.5px; }
-#verdict-echo { margin: 0 0 12px; font-size: 13.5px; }
+#verdict-echo, #chance-note { margin: 0 0 12px; font-size: 13.5px; }
 .head-to-head { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); margin-bottom: 18px; }
 .head-to-head > summary { padding: 10px 14px; cursor: pointer; }
 .head-to-head > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 10px; }

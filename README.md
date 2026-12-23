@@ -219,12 +219,17 @@ refunds correctly, and 28 of Haiku's 37 wins are on process alone: in 65 of its 
 request without ever looking up a record the brief tells it to read. Whether that matters is not Ledger's call. It is a
 fault with a level, and **the right answer depends on who is asking**: for one person it is minor and both models
 are fit; for a business it is serious and neither is. Ledger makes both calls, shows the count behind each, says
-"leaning" when a lead could still be chance, and lets you change the rule.
+"leaning" and gives the chance beside it when a lead isn't settled, and lets you change the rule.
 
 That last point is in the table too. With sixteen scenarios each, DeepSeek led access review and inventory
-transfer 11 to 5, and Ledger called both "leaning, not settled". Twenty-five more scenarios levelled them: 19 to
-22 and 20 to 19 are splits two equal models produce most of the time, so Ledger says "no real difference shown"
-and calls neither model ahead.
+transfer 11 to 5. Ledger called both "leaning, not settled": a split at least that uneven happens by chance 21% of
+the time between equal models. After twenty-five more scenarios on each, as of Nov 26, 2026 (05:00 UTC), DeepSeek
+led access review 22 to 19 and Haiku led inventory transfer 20 to 19. Ledger called that 20 to 19 "leaning" too. On
+Nov 27, after those results were in, we added a rule: when two equal models would produce the split at least half
+the time, Ledger names neither model ahead. The note for that change gives this 20 to 19 score as its example. Under
+that rule both read "no real difference shown". More scenarios have been played since. As of Dec 23, 2026, access
+review stands at 24 to 20 for DeepSeek, still no real difference, and inventory transfer at 34 to 25 for Haiku, with
+3 level. That one is leaning: a split at least that uneven happens by chance 30% of the time between equal models.
 
 So is how sure a call is. On inventory transfer Haiku got the right result in 69 of its 79 attempts: 87%, over the
 80% bar. But 79 attempts cannot rule out a true rate just under 80%, so Ledger says "meets the bar so far" and
@@ -312,8 +317,8 @@ Code and the `ledger` tools appear). For others, add:
 The tools are `find_flows`, `who_has_played`, `suggest_opponents`, `verdict`, `how_they_worked`, `same_world`,
 `write_spec`, `describe_graph` and
 `read_graph` (read-only Cypher). They call the same code as the command line. The server also sends the assistant
-Ledger's rules: task claims only, "leaning" stays "leaning", and no winner the evidence does not name. Ledger needs
-no API key; the assistant is yours. Step-by-step setup: [docs/ASSISTANT.md](docs/ASSISTANT.md).
+Ledger's rules: task claims only, "leaning" stays "leaning" and is said with its chance, and no winner the evidence does
+not name. Ledger needs no API key; the assistant is yours. Step-by-step setup: [docs/ASSISTANT.md](docs/ASSISTANT.md).
 
 ### 3. From the command line
 Needs Python 3.12+ and [uv](https://docs.astral.sh/uv/). Under five minutes; works the same on Linux, macOS and
@@ -445,9 +450,15 @@ head to head does count process, a verdict says how many scenarios were won on i
 every decision right. An attempt ends one of three ways, and the page and the reports keep them apart everywhere:
 a clean run, the right result with a step skipped, or a wrong result. The
 result is one of four: **better** (settled: two equal models would split that unevenly less than 5% of the time),
-**leaning** (ahead, but it could still be chance), **no real difference shown** (level, or a split two equal
-models would produce at least half the time: 20 to 19 is not a lead), or **not enough evidence** (fewer than
-eight pairs). When neither model is fit, Ledger lists
+**leaning** (ahead, not settled: a split at least that uneven happens by chance between 5% and 50% of the time
+between equal models, and the pair's own figure stands beside the word), **no real difference shown** (level, or a
+split two equal models would produce at least half the time: 20 to 19 is not a lead), or **not enough evidence**
+(fewer than eight pairs).
+
+Each chance is worked out as if the number of scenarios had been fixed beforehand. In fact, scenarios were added over
+time, and many pairs were compared, so a result near the 5% line is less certain than its figure suggests.
+
+When neither model is fit, Ledger lists
 the tested models that are, cheapest first, or says that none is.
 
 ### Step 4. Get the spec

@@ -139,6 +139,8 @@ function fakeRunner(models, extra) {
           b_attempts: 10, b_passed: 10, b_not_run: 0, b_cost_usd: 0.0202, b_seconds: 28, b_faults: {}, b_endings: {},
           scenarios, pairs: 10, a_wins: 5, b_wins: 3, ties: 2, same_result: 9, p_value: 0.7266 };
         if (!same) Object.assign(batch, { early_stop: ask.early_stop === false ? null : { side: 'A', model: ask.a, failed: 3, runs: 10, pass_rate: 0.8 }, b_attempts: 8, b_passed: 8, b_not_run: 2, pairs: 8, ties: 0, scenarios: scenarios.map((x, i) => (i < 8 ? x : { a_passed: null, b_passed: null, winner: null })) });
+        // `server.settled`: the same batch with a split too uneven for chance, eight to none
+        if (!same && server.settled) Object.assign(batch, { a_wins: 8, b_wins: 0, p_value: 0.0078, scenarios: scenarios.map((x, i) => (i < 8 ? { ...x, winner: 'A' } : { a_passed: null, b_passed: null, winner: null })) });
         batches.push(batch);
         send('batch', { batch });
         return res.end();
@@ -915,7 +917,17 @@ async function main() {
         };
       });
       if (!pane.note) problems.push('a pair that has met has no note on what the record already shows');
-      else if (pane.note.settled === 'yes' && !/no need to race these two/.test(pane.note.text)) problems.push(`a settled pair's note does not say a race can be skipped: ${JSON.stringify(pane.note.text)}`);
+      else if (pane.note.settled === 'yes' && (!/We have raced this pair on this task \d+ times, and .+ won \d+ of them against .+\.$/.test(pane.note.text.trim()) || /no need to race|save your API credits/.test(pane.note.text))) problems.push(`a settled pair's note does not just give the count: ${JSON.stringify(pane.note.text)}`);
+      // wherever step 3 gives a chance, the line on how it is worked out stands straight under the headline's
+      // line, outside the folded counts, in the README's own words
+      const caveat = await page.evaluate(async () => {
+        const v = await window.ledgerDemo.current();
+        const note = document.getElementById('chance-note');
+        return { due: v.wins[v.a] !== v.wins[v.b] && v.verdict !== 'not enough evidence', text: note && note.innerText.trim(), under: Boolean(note) && note.previousElementSibling === document.getElementById('verdict-echo'), folded: Boolean(note && note.closest('details')) };
+      });
+      const inReadme = fs.readFileSync(path.join(path.dirname(ROOT), 'README.md'), 'utf8').replace(/\s+/g, ' ');
+      if (!caveat.due) problems.push('the example pair gives no chance, so the line on how a chance is worked out was not checked');
+      else if (!caveat.text || !caveat.under || caveat.folded || !caveat.text.startsWith('Each chance is worked out as if') || !inReadme.includes(caveat.text)) problems.push(`the line on how a chance is worked out is missing, out of place or not the README's: ${JSON.stringify(caveat)}`);
       if (!pane.fold) problems.push('the head-to-head counts are not folded into their own section');
       else {
         if (pane.fold.open) problems.push('the head-to-head section is open before the visitor opens it');
@@ -1315,6 +1327,9 @@ async function main() {
       await live.waitForFunction(() => /won 5 of 8 scenarios both played/.test(document.getElementById('batch-band')?.innerText || ''), null, { timeout: 10000 }).catch(() => problems.push('a batch between the pair did not name who won more scenarios'));
       if (runner.asked.a !== pair.a || runner.asked.b !== pair.b) problems.push('a pair batch did not race the pair chosen in step 2');
       if (!(await live.locator('#batch-band.win').count())) problems.push('the winner of a batch does not get the green box');
+      // 5 to 3 is a split two equal models often give: the box says who won more of these scenarios, not who is better
+      const narrow = await live.locator('#batch-band').innerText();
+      if (!narrow.includes('It won more of these scenarios than') || narrow.includes('did this task better')) problems.push(`a batch won 5 to 3 is not said as more scenarios won: ${JSON.stringify(narrow)}`);
       // which lane won which scenario is on the lanes themselves: 5 to the first, 3 to the second, none where one did not play
       const rings = await live.evaluate(() => ['a', 'b'].map((lane) => document.querySelectorAll(`#live-stage .batch-lane.${lane} .bsq.won`).length));
       if (rings.join() !== '5,3') problems.push(`the lanes ring ${rings} scenarios as won, not 5 and 3`);
@@ -1344,6 +1359,13 @@ async function main() {
       await live.waitForFunction(() => document.querySelectorAll('#live-batches li').length === 2, null, { timeout: 6000 }).catch(() => problems.push('the batches on file are not listed'));
       const afterBatch = await live.evaluate(([t, a, b]) => window.ledgerDemo.verdict(t, a, b), [pair.task, pair.a, pair.b]);
       if (afterBatch.pairs !== pair.pairs) problems.push('a live batch changed the recorded verdict');
+      // a batch won 8 to 0 is under the 5% line: only then does the box say the winner did the task better
+      runner.settled = true;
+      await live.locator('#live-go').click();
+      await live.waitForFunction(() => /won 8 of 8 scenarios both played/.test(document.getElementById('batch-band')?.innerText || ''), null, { timeout: 10000 }).catch(() => problems.push('a batch won 8 to 0 did not name its winner'));
+      const clear = await live.locator('#batch-band').innerText();
+      if (!clear.includes('It did this task better than') || clear.includes('won more of these scenarios')) problems.push(`a batch won 8 to 0 does not say the winner did the task better: ${JSON.stringify(clear)}`);
+      runner.settled = false;
       await live.locator('#live-runs').selectOption('1');
       // the money and the races left are read again after a race
       await live.waitForFunction(() => document.getElementById('live-budget').innerText.includes('2 live races left'), null, { timeout: 5000 }).catch(() => problems.push('the budget line was not refreshed after the race'));

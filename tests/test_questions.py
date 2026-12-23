@@ -52,8 +52,10 @@ def test_beat_cycle_is_found_and_reported(tmp_path):
 
 def test_recommend_names_no_winner_on_thin_evidence_or_a_tie(tmp_path):
     store, _ = build(tmp_path)
-    thin = cli.recommend(store, "t/x", budget=1.0)  # 10 pairs each, default minimum 8 -> enough
-    assert thin["verdict"] != "not enough evidence"
+    # each model has 10 attempts, enough to be ranked, but the top two met on only 5 scenarios of the 8 needed
+    thin = cli.recommend(store, "t/x", budget=1.0)
+    assert thin["pick"] is None and thin["verdict"] == "not enough evidence"
+    assert any("have met on only 5 scenarios, fewer than the 8 a verdict needs." in c for c in thin["caveats"])
     assert cli.recommend(store, "t/x", budget=1.0, min_pairs=20)["pick"] is None
     # Every model won 5 of 10: the top two went 0-5 or 5-0 head to head, so a pick or a tie, never a made-up one.
     rec = cli.recommend(store, "t/x", budget=1.0, min_pairs=5)
@@ -68,20 +70,48 @@ def test_budget_filters_models_and_says_what_it_rules_out(tmp_path):
     assert fits == ["p:a"] and any("Over budget" in c for c in rec["caveats"])
 
 
-def test_clear_lead_is_a_pick_and_a_small_lead_is_a_lean(tmp_path):
+def test_clear_lead_is_a_pick_and_a_small_lead_is_a_lean(tmp_path, capsys):
     runs = tmp_path / "runs"
     run(runs, "r1", "p:a", "p:b", [(True, False, 0.01, 0.01)] * 9)
     store = str(tmp_path / "s.rl")
     load.load(runs, store)
     rec = cli.recommend(store, "t/x", budget=1.0)
     assert rec["pick"] == "p:a" and rec["verdict"] == "pick" and rec["head_to_head"]["p_value"] < 0.05
+    cli.print_recommendation(rec)
+    assert "\nPick: p:a\n" in capsys.readouterr().out
 
-    runs2 = tmp_path / "runs2"
-    run(runs2, "r1", "p:a", "p:b", [(True, False, 0.01, 0.01)] * 5 + [(False, True, 0.01, 0.01)] * 4)
-    store2 = str(tmp_path / "s2.rl")
-    load.load(runs2, store2)
-    lean = cli.recommend(store2, "t/x", budget=1.0)
+    def split(wins, losses):
+        runs2 = tmp_path / f"runs-{wins}-{losses}"
+        run(runs2, "r1", "p:a", "p:b", [(True, False, 0.01, 0.01)] * wins + [(False, True, 0.01, 0.01)] * losses)
+        store2 = str(tmp_path / f"s-{wins}-{losses}.rl")
+        load.load(runs2, store2)
+        rec = cli.recommend(store2, "t/x", budget=1.0)
+        cli.print_recommendation(rec)
+        return rec, capsys.readouterr().out
+
+    chance = "a split at least that uneven happens by chance 15% of the time between equal models"
+    lean, said = split(9, 3)
     assert lean["pick"] == "p:a" and lean["verdict"] == "leaning"
+    assert f"\nLeaning, not settled: p:a (9 to 3 against p:b: {chance})\n" in said
+    assert f"p:a leads p:b 9-3, but {chance}: a lean, not a settled result." in lean["caveats"]
+    # two equal models split 5 to 4 or wider every time: neither is ahead, so nobody is named
+    level, said = split(5, 4)
+    assert level["pick"] is None and "\nNo winner named: no real difference shown\n" in said
+    note = "p:a and p:b split 5-4: two equal models split at least that unevenly 100% of the time, so neither is ahead."
+    assert note in level["caveats"]
+
+
+def test_recommend_says_when_the_ranking_and_the_head_to_head_disagree(tmp_path, capsys):
+    runs = tmp_path / "runs"
+    run(runs, "r1", "p:a", "p:b", [(True, False, 0.01, 0.01)] * 5 + [(False, True, 0.01, 0.01)] * 11)
+    run(runs, "r2", "p:a", "p:c", [(True, False, 0.01, 0.01)] * 40)  # a ranks first on its wins over c
+    store = str(tmp_path / "s.rl")
+    load.load(runs, store)
+    rec = cli.recommend(store, "t/x", budget=1.0)
+    assert rec["pick"] is None and rec["verdict"] == "the ranking and the head to head disagree"
+    assert "p:a ranks first overall but lost to p:b 5-11 head to head, so no winner is named." in rec["caveats"]
+    cli.print_recommendation(rec)
+    assert "\nNo winner named: the ranking and the head to head disagree\n" in capsys.readouterr().out
 
 
 def test_stale_results_and_validation_evidence(tmp_path):
@@ -139,13 +169,16 @@ def test_suite_scope_counts_every_workflow_and_skips_old_versions(tmp_path):
     assert all(m["attempts"] == 18 for m in every["models"]) and every["pick"] is None  # 9-9: a tie
 
 
-def test_only_model_in_budget_says_so(tmp_path):
+def test_only_model_in_budget_says_so(tmp_path, capsys):
     runs = tmp_path / "runs"
     run(runs, "r1", "p:a", "p:b", [(True, False, 0.01, 0.5)] * 9)
     store = str(tmp_path / "s.rl")
     load.load(runs, store)
     rec = cli.recommend(store, "t/x", budget=0.1)
-    assert rec["pick"] == "p:a" and any("only model" in c for c in rec["caveats"])
+    assert rec["pick"] is None and rec["only"] == "p:a" and rec["verdict"] == cli.ONLY_ONE
+    cli.print_recommendation(rec)
+    said = capsys.readouterr().out
+    assert "\nOnly p:a has enough evidence within this budget.\n" in said and "nothing to beat" not in said
 
 
 def test_cycles_are_limited_to_the_suite_in_scope(tmp_path):
@@ -154,14 +187,16 @@ def test_cycles_are_limited_to_the_suite_in_scope(tmp_path):
     assert cli.rows(store, questions.BEAT_CYCLES, {"suite": "other"}) == []
 
 
-def test_top_two_that_never_met_is_a_lean_not_a_pick(tmp_path):
+def test_top_two_that_never_met_names_no_winner(tmp_path):
     runs = tmp_path / "runs"
     run(runs, "r1", "p:a", "p:c", [(True, False, 0.01, 0.01)] * 9)  # a beats c
     run(runs, "r2", "p:b", "p:d", [(True, False, 0.01, 0.01)] * 9)  # b beats d; a and b never meet
     store = str(tmp_path / "s.rl")
     load.load(runs, store)
     rec = cli.recommend(store, "t/x", budget=1.0)
-    assert rec["verdict"] == "leaning" and any("never played each other" in c for c in rec["caveats"])
+    assert rec["pick"] is None and rec["verdict"] == "not enough evidence"
+    note = "never played each other, so there is no head to head to go by and no winner is named."
+    assert any(c.endswith(note) for c in rec["caveats"])
 
 
 def test_store_option_works_after_the_subcommand_and_ask_prints_a_table(tmp_path, capsys):

@@ -171,6 +171,12 @@ def chance(p: float) -> str:
     return f"about {p:.1%}" if p < 0.1 else f"about {p:.0%}"
 
 
+def lean_chance(p: float) -> str:
+    """What stands beside every lead that is not settled: how often two equal models would split at least so. Taken
+    to the four places a verdict carries (`p_value`), so every line about one pair gives the same figure."""
+    return f"a split at least that uneven happens by chance {round(p, 4):.0%} of the time between equal models"
+
+
 def head_to_head(d: dict, a: str, b: str, tick: str = "`") -> str:
     """The head to head in a sentence: the count, and how often two equal models would split like that."""
     line = (

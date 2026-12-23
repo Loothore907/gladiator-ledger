@@ -64,7 +64,7 @@ every refund right in all 43 scenarios they shared (over all its 81 refund attem
 has one wrong decision), and Haiku wins on process: in 65 of its 95 attempts DeepSeek decided a request without
 ever looking up a record it was told to read. Ledger does not decide whether that matters. It counts it, gives it a
 level you can change, and shows the answer for one person (minor: both are fit) and for a business (serious:
-neither is). When a lead could still be chance it says "leaning"; when the evidence is thin or the split is one
+neither is). When a lead isn't settled it says "leaning" and gives the chance beside it; when the evidence is thin or the split is one
 two equal models would produce most of the time (20 to 19), it names no winner. It calls a model fit or
 not fit only when its attempts settle that, and until then says what they show so far. When neither model is fit
 it says so and lists the tested models that are.
