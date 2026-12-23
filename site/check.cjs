@@ -1047,10 +1047,17 @@ async function main() {
         // an offer left out is left out, not printed as the word "null" under the text (seen on the page, 2026-12-22)
         const panel = await live.locator('#live').innerText();
         if (/\b(null|undefined)\b/.test(panel)) problems.push(`${who}, step 3 prints a stray word: ${JSON.stringify(panel)}`);
-        // the site bar, as on gladiatorbench.com and the app (owner, 2026-12-19): the brand goes home, Hackathon entry
+        // no race starts here, so nothing around the panel says one can (owner, 2026-12-22)
+        const heading3 = await live.locator('#live h4').first().textContent();
+        if (heading3 !== 'How a live race works on your own machine') problems.push(`${who}, step 3's heading does not say where a race runs: ${JSON.stringify(heading3)}`);
+        const around = await live.locator('#step-verdict').textContent();
+        for (const line of ['You can still race them below', 'A race adds to the record']) if (around.includes(line)) problems.push(`${who}, step 3 still says ${JSON.stringify(line)}`);
+        const cards = await live.locator('#flow-cards').textContent();
+        if (!cards.includes('no match on file yet') || cards.includes('first race you run')) problems.push(`${who}, a test with no match yet does not say just that on its card`);
+        // the site bar, as on gladiatorbench.com and the app (owner, 2026-12-19): the brand goes home, Ledger
         // (this page) is marked as open, Sign in goes to the app, and the links fold into a Menu only on a phone
         if ((await live.locator('.site-nav a.brand').getAttribute('href')) !== 'https://gladiatorbench.com/') problems.push(`${who}, the brand at the top does not go back to gladiatorbench.com`);
-        if ((await live.locator('.site-nav .navlinks a[aria-current="page"]').innerText()) !== 'Hackathon entry') problems.push(`${who}, the top bar does not mark Hackathon entry as the page that is open`);
+        if ((await live.locator('.site-nav .navlinks a[aria-current="page"]').innerText()) !== 'Ledger') problems.push(`${who}, the top bar does not mark Ledger as the page that is open`);
         if ((await live.locator('.site-nav a.signin').getAttribute('href')) !== 'https://app.gladiatorbench.com/signin') problems.push(`${who}, the top bar's Sign in does not go to the app's sign-in page`);
         if (!(await live.locator('.site-nav a.signin').isVisible())) problems.push(`${who}, the top bar's Sign in is not shown`);
         if (await live.locator('.site-nav .menu').isVisible()) problems.push(`${who}, the phone Menu shows at desktop width`);
@@ -1063,10 +1070,42 @@ async function main() {
         else {
           await live.locator('.site-nav .menu summary').click();
           const listed = await live.locator('.site-nav .menu .list a').allInnerTexts();
-          if (listed.join('|') !== 'Results|Plans|Getting started|Hackathon entry') problems.push(`${who}, the phone Menu lists ${JSON.stringify(listed)}`);
+          if (listed.join('|') !== 'Results|Plans|Getting started|Ledger') problems.push(`${who}, the phone Menu lists ${JSON.stringify(listed)}`);
         }
         const overflow = await live.evaluate(() => [...document.querySelectorAll('.site-nav, .site-nav > *')].filter((e) => e.getBoundingClientRect().right > document.documentElement.clientWidth + 0.5).map((e) => e.className || e.tagName));
         if (overflow.length) problems.push(`${who}, at 320px the top bar runs past the window's edge: ${overflow.join(', ')}`);
+        // in a window too short for it, the open Menu scrolls by itself down to its last link
+        await live.setViewportSize({ width: 480, height: 180 });
+        if (!(await live.locator('.site-nav .menu').evaluate((m) => m.open))) problems.push(`${who}, the phone Menu closed when the window changed size`);
+        else {
+          const reach = await live.locator('.site-nav .menu .list').evaluate((list) => {
+            const fits = list.getBoundingClientRect().bottom <= innerHeight + 1;
+            const scrolls = list.scrollHeight > list.clientHeight + 1;
+            list.scrollTop = list.scrollHeight;
+            return { fits, scrolls, last: list.lastElementChild.getBoundingClientRect().bottom <= innerHeight + 1 };
+          });
+          if (!reach.fits || !reach.scrolls || !reach.last) problems.push(`${who}, in a short window the open Menu does not scroll to its last link: ${JSON.stringify(reach)}`);
+          await live.locator('.site-nav .menu summary').click();
+        }
+        // the bar keeps to one slim row and to the top of the window while the page scrolls (owner, 2026-12-22); the
+        // strip with what is chosen sits right under it, and a step the page goes to lands below them both
+        for (const [width, height] of [[320, 640], [390, 800], [500, 850], [601, 800], [820, 800], [840, 800], [1440, 900]]) {
+          await live.setViewportSize({ width, height });
+          for (const id of ['step-models', 'step-verdict']) {
+            await live.evaluate((step) => document.getElementById(step).scrollIntoView({ block: 'start', behavior: 'instant' }), id);
+            await live.waitForTimeout(150);
+            const at = await live.evaluate((step) => {
+              const box = (q) => document.querySelector(q).getBoundingClientRect();
+              const [bar, trail, title] = [box('.site-nav'), box('#trail'), box(`#${step} h2`)];
+              const hit = document.elementFromPoint(innerWidth / 2, bar.top + bar.height / 2);
+              return { scrolled: scrollY > 200, top: bar.top, height: bar.height, front: !!(hit && hit.closest('.site-nav')), trail: trail.top - bar.bottom, title: title.top - trail.bottom };
+            }, id);
+            if (!at.scrolled || Math.abs(at.top) > 1 || !at.front) problems.push(`${who}, at ${width}px the top bar does not stay in view on the way to ${id}: ${JSON.stringify(at)}`);
+            if (at.height > 60) problems.push(`${who}, at ${width}px the top bar is ${Math.round(at.height)} px high: it should be one slim row`);
+            if (Math.abs(at.trail) > 1) problems.push(`${who}, at ${width}px the strip with what is chosen does not sit right under the top bar: ${JSON.stringify(at)}`);
+            if (at.title < 0) problems.push(`${who}, at ${width}px the heading of ${id} lands under the bars: ${JSON.stringify(at)}`);
+          }
+        }
         if (!(await live.locator('.foot-nav a[href="https://gladiatorbench.com/"]').count())) problems.push(`${who}, the foot of the page has no way home`);
         await live.close();
       }
@@ -1242,6 +1281,7 @@ async function main() {
       // before any money is spent: what the record says of each model on this task, and what the run should cost
       const before = await live.locator('#live-expect').innerText();
       if (!/Before you run/.test(before) || (before.match(/got the right result in \d+ of \d+ recorded attempts on this task/g) || []).length !== 2 || !/should cost about \$/.test(before)) problems.push(`the live panel does not say what to expect before a run: ${JSON.stringify(before)}`);
+      if ((await live.locator('#live h4').first().textContent()) !== 'Race them live on a fresh scenario') problems.push('where a race can be started, the heading of step 3 does not say so');
       if (!(await live.locator('#foot-view').innerText()).includes('real money')) problems.push('the small print of a signed-in page does not say live runs spend real money');
       await live.locator('#live-who').selectOption('a');
       if ((await live.locator('#live-runs').inputValue()) !== '10' || !(await live.locator('#live-go').innerText()).includes('batch of 10')) problems.push('choosing one model on both lanes did not switch to a batch');

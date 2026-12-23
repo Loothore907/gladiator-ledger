@@ -104,7 +104,9 @@ def test_the_sitemap_lists_the_page_by_its_canonical_address():
 
 def test_the_wordmark_is_the_site_and_the_label_is_the_part():
     page = (SITE / "index.html").read_text(encoding="utf-8")
-    assert re.findall(r'<a class="brand"[^>]*>.*?</svg>([^<]*)</a>', page, re.DOTALL) == ["Gladiator Bench"]
+    assert re.findall(r'<a class="brand"[^>]*>.*?</svg><span class="bn">([^<]*)</span></a>', page, re.DOTALL) == [
+        "Gladiator Bench"
+    ]
     assert '<p class="eyebrow">Ledger</p>' in page
     assert "Gladiator Ledger" not in page
 
@@ -154,7 +156,7 @@ def test_the_top_bar_ends_with_sign_in_to_the_app():
         "after the links, outside them"
     )
     styles = (SITE / "styles.css").read_text(encoding="utf-8")
-    phone = styles.split("@media (max-width: 600px) {")[1].split("}\n}")[0]
+    phone = styles.split("@media (max-width: 820px) {")[1].split("\n}")[0]
     assert ".navlinks { display: none; }" in phone and ".site-nav .menu { display: block; }" in phone
     assert not re.search(r"\.signin[^{]*\{[^}]*display: none", styles)
 
@@ -162,7 +164,8 @@ def test_the_top_bar_ends_with_sign_in_to_the_app():
 def test_the_top_bar_is_the_shared_site_bar_with_a_phone_menu():
     # Owner, 2026-12-19 ("Do both"): the same site bar as gladiatorbench.com and the app's pages (gladiator-core PR
     # 67, gladiator-platform PR 366): the name goes home in the same tab; Results, Plans, Getting started and
-    # Hackathon entry, this page, marked as open; on a phone the same links in a Menu, a <details> with no script.
+    # Ledger, this page, marked as open (it read "Hackathon entry" until the owner changed it, 2026-12-22); in a
+    # narrow window the same links in a Menu, a <details> with no script.
     page = (SITE / "index.html").read_text(encoding="utf-8")
     nav = page.split('<nav class="site-nav"')[1].split("</nav>")[0]
     brand = re.search(r'<a class="brand" href="([^"]+)"([^>]*)>', nav)
@@ -171,7 +174,7 @@ def test_the_top_bar_is_the_shared_site_bar_with_a_phone_menu():
         ("https://results.gladiatorbench.com/", "", "Results"),
         ("https://app.gladiatorbench.com/plans", "", "Plans"),
         ("https://app.gladiatorbench.com/start", "", "Getting started"),
-        ("https://ledger.gladiatorbench.com/", ' aria-current="page"', "Hackathon entry"),
+        ("https://ledger.gladiatorbench.com/", ' aria-current="page"', "Ledger"),
     ]
     row = nav.split('<div class="navlinks">')[1].split("</div>")[0]
     menu = nav.split('<details class="menu">')[1].split("</details>")[0]
@@ -179,6 +182,36 @@ def test_the_top_bar_is_the_shared_site_bar_with_a_phone_menu():
     for links in (row, menu):
         assert re.findall(r'<a href="([^"]+)"([^>]*)>([^<]+)</a>', links) == want
     assert "target=" not in nav and "<script" not in nav
+
+
+def test_the_top_bar_stays_in_view_and_nothing_lands_or_sticks_under_it():
+    # Owner, 2026-12-16 ("Sticky header", first on the app's signed-in pages, gladiator-platform PR 329) and again on
+    # 2026-12-22: a slim bar fixed at the top. site/check.cjs scrolls the page in a browser; this holds the parts.
+    page = (SITE / "index.html").read_text(encoding="utf-8")
+    # sticky holds only inside its parent, so the bar stands before the page's header, not in it
+    assert page.index("<body>") < page.index('<nav class="site-nav"') < page.index('<header class="top">')
+    styles = (SITE / "styles.css").read_text(encoding="utf-8")
+    bar = re.search(r"^\.site-nav \{([^}]*)\}", styles, re.MULTILINE).group(1)
+    assert "position: sticky; top: 0;" in bar and "min-height: var(--bar);" in bar
+    assert "scroll-padding-top: var(--bar);" in re.search(r"^html \{([^}]*)\}", styles, re.MULTILINE).group(1)
+    # the strip with what is chosen, and step 3's graph pane, stop below the bar
+    assert "position: sticky; top: var(--bar);" in re.search(r"^\.trail \{([^}]*)\}", styles, re.MULTILINE).group(1)
+    assert "position: sticky; top: calc(var(--bar) + 62px);" in styles
+    # the open Menu scrolls by itself in a short window, since the bar it hangs from does not move
+    menu = re.search(r"^\.site-nav \.menu \.list \{([^}]*)\}", styles, re.MULTILINE).group(1)
+    assert "max-height: calc(100vh - var(--bar));" in menu and "overflow-y: auto;" in menu
+
+
+def test_no_words_around_a_closed_race_say_one_can_start_here():
+    # Owner, 2026-12-22 ("Yes, all seven"): own-key races are off on the public page, so the foot, the cards and
+    # step 3 say where a race runs, and nothing says it can start here. site/check.cjs reads the drawn page.
+    foot = " ".join((SITE / "index.html").read_text(encoding="utf-8").split('<footer class="foot">')[1].split())
+    assert "A live race runs on your own machine with your own API key: two commands, in this project’s README." in foot
+    assert "Read the note on provider rules there first." in foot and "separate race runner" not in foot
+    app = (SITE / "app.js").read_text(encoding="utf-8")
+    for gone in ["You can still race them below", "A race adds to the record", "the first race you run"]:
+        assert gone not in app, gone
+    assert "New in the library: no match on file yet" in app
 
 
 def test_the_foot_of_the_page_leads_to_the_plans_sign_up_the_terms_and_where_it_is_going():
@@ -209,9 +242,17 @@ def test_the_small_print_is_short_and_keeps_the_credits():
     # and keeps the Epoch credit its licence asks for and the hackathon line with the Relate link.
     page = (SITE / "index.html").read_text(encoding="utf-8")
     foot = page.split('<footer class="foot">')[1].split('<nav class="foot-nav"')[0]
-    words = re.sub(r"<[^>]+>", " ", foot).split()
-    assert len(words) <= 60, len(words)
-    text = " ".join(words)
+    text = " ".join(re.sub(r"<[^>]+>", " ", foot).split())
+    # The first paragraph is pinned word for word: the owner okayed these exact words for the page as it loads on
+    # 2026-12-22 (the loaded page already said them), 14 more than before. What stands beside it stays as short as it was.
+    first = (
+        "Verdicts come from recorded matches you can replay here, and this page sends nothing you type anywhere. This "
+        "view cannot start a match. A live race runs on your own machine with your own API key: two commands, in this "
+        "project’s README. Read the note on provider rules there first."
+    )
+    assert text.startswith(first)
+    rest = text.removeprefix(first).split()
+    assert len(rest) <= 24, len(rest)
     for kept in ["Epoch AI", "epoch.ai/benchmarks", "CC BY 4.0", "Built for the Relate by Neo4j Hackathon, 2026"]:
         assert kept in text, kept
     assert '<a href="https://relatedb.ai" rel="noopener">Relate</a>' in foot
