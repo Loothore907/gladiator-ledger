@@ -1044,6 +1044,9 @@ async function main() {
         if (await live.locator('#live-own-key-go').count()) problems.push(`${who}, step 3 has a button for a key box that is not on the page`);
         if (!closed.includes('Read the note on provider rules there first.')) problems.push(`${who}, step 3 points to the README's commands without its note on provider rules: ${JSON.stringify(closed)}`);
         if (closed.includes('key box at the top')) problems.push(`${who}, step 3 points to a key box that is not on the page: ${JSON.stringify(closed)}`);
+        // an offer left out is left out, not printed as the word "null" under the text (seen on the page, 2026-12-22)
+        const panel = await live.locator('#live').innerText();
+        if (/\b(null|undefined)\b/.test(panel)) problems.push(`${who}, step 3 prints a stray word: ${JSON.stringify(panel)}`);
         // the site bar, as on gladiatorbench.com and the app (owner, 2026-12-19): the brand goes home, Hackathon entry
         // (this page) is marked as open, Sign in goes to the app, and the links fold into a Menu only on a phone
         if ((await live.locator('.site-nav a.brand').getAttribute('href')) !== 'https://gladiatorbench.com/') problems.push(`${who}, the brand at the top does not go back to gladiatorbench.com`);

@@ -2383,7 +2383,7 @@ async function drawLive(v) {
       ' Your keys pay, race by race. This page keeps them in this tab, and sends the ones a race needs to the race runner. What happens to them is said in full beside the fields.',
     );
   if (!runner) {
-    box.replaceChildren(title, closed(keysOffered), keysOffered ? ownKeyOffer() : null);
+    box.replaceChildren(title, closed(keysOffered), ...(keysOffered ? [ownKeyOffer()] : [])); // a null here is printed as a word
     return;
   }
   if (!runner.options) {
@@ -2396,7 +2396,7 @@ async function drawLive(v) {
   const byKey = !session && keyMode && Boolean(ownOffer);
   if (!session && !byKey) {
     // no keys in and no invitation: nothing to type here, and one button where the runner takes a visitor's own key
-    box.replaceChildren(title, closed(Boolean(ownOffer) && keysOffered), ownOffer && keysOffered ? ownKeyOffer() : null);
+    box.replaceChildren(title, closed(Boolean(ownOffer) && keysOffered), ...(ownOffer && keysOffered ? [ownKeyOffer()] : []));
     return;
   }
   if (byKey) session = { token: null, races_left: null };
