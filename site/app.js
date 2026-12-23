@@ -2360,11 +2360,12 @@ async function drawLive(v) {
   const runner = await findRunner();
   if ($('live') !== box) return; // the verdict was redrawn while we looked
   const title = el('h4', null, 'Race them live on a fresh scenario');
+  const ownMachine = () => (title.textContent = 'How a live race works on your own machine'); // no race starts here
   // No race can be started from this page as it stands: say where one can. A live race calls paid model APIs, so
   // it is paid with the visitor's own key: here, where the runner takes one (the key box at the top), or on their
   // own machine, which the heading then says too.
   const closed = (canKey = false) => {
-    if (!canKey) title.textContent = 'How a live race works on your own machine';
+    if (!canKey) ownMachine();
     return el(
       'p',
       { class: 'note', id: 'live-soon' },
@@ -2389,6 +2390,7 @@ async function drawLive(v) {
     return;
   }
   if (!runner.options) {
+    ownMachine();
     box.replaceChildren(title, el('p', { class: 'note' }, `The race runner at ${runner.base} is not answering. Recorded races still play.`));
     return;
   }
