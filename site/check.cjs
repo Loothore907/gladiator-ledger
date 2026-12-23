@@ -1013,6 +1013,20 @@ async function main() {
         await pickSecond(live, pair.b);
         await live.waitForSelector('#live h4');
       };
+      // A runner that does not answer: step 3 says so, and its heading does not promise a race here.
+      {
+        const down = await browser.newPage();
+        down.on('pageerror', (e) => problems.push(`page error with a runner that does not answer: ${e.message}`));
+        await down.route(`${runnerUrl}/options`, (route) => route.abort());
+        await down.goto(`${origin}${BASE}?runner=${encodeURIComponent(runnerUrl)}`);
+        await pickPair(down);
+        const panel = await down.locator('#live').innerText();
+        if (!panel.includes('is not answering')) problems.push(`with a runner that does not answer, step 3 does not say so: ${JSON.stringify(panel)}`);
+        const heading = await down.locator('#live h4').first().textContent();
+        if (heading !== 'How a live race works on your own machine') problems.push(`with a runner that does not answer, step 3's heading still says a race starts here: ${JSON.stringify(heading)}`);
+        if (await down.locator('#live-go').count()) problems.push('with a runner that does not answer, step 3 still offers a race');
+        await down.close();
+      }
       // Nobody is offered a live race without a runner, or with one but no invitation: nothing to press or type.
       for (const query of ['', `?runner=${encodeURIComponent(runnerUrl)}`]) {
         const live = await browser.newPage();

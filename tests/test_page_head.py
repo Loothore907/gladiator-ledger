@@ -252,7 +252,7 @@ def test_the_small_print_is_short_and_keeps_the_credits():
     )
     assert text.startswith(first)
     rest = text.removeprefix(first).split()
-    assert len(rest) <= 24, len(rest)
+    assert len(rest) <= 22, len(rest)
     for kept in ["Epoch AI", "epoch.ai/benchmarks", "CC BY 4.0", "Built for the Relate by Neo4j Hackathon, 2026"]:
         assert kept in text, kept
     assert '<a href="https://relatedb.ai" rel="noopener">Relate</a>' in foot
