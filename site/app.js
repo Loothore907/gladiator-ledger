@@ -440,7 +440,7 @@ function drawFlows() {
           'span',
           { class: 'card-meta' },
           flow.unraced
-            ? `New in the library: no match on file yet, so the first race you run on it starts its record · version ${flow.version}`
+            ? `New in the library: no match on file yet · version ${flow.version}`
             : `${plural(flow.models, 'model')} and ${plural(flow.pairs, 'judged pair')} stand behind it · version ${flow.version}`,
           flow.emulates ? ` · modelled on ${flow.emulates}` : '',
         ),
@@ -2362,9 +2362,10 @@ async function drawLive(v) {
   const title = el('h4', null, 'Race them live on a fresh scenario');
   // No race can be started from this page as it stands: say where one can. A live race calls paid model APIs, so
   // it is paid with the visitor's own key: here, where the runner takes one (the key box at the top), or on their
-  // own machine.
-  const closed = (canKey = false) =>
-    el(
+  // own machine, which the heading then says too.
+  const closed = (canKey = false) => {
+    if (!canKey) title.textContent = 'How a live race works on your own machine';
+    return el(
       'p',
       { class: 'note', id: 'live-soon' },
       canKey
@@ -2373,6 +2374,7 @@ async function drawLive(v) {
       el('a', { href: OWN_KEY_README, target: '_blank', rel: 'noopener' }, '“Race two models live, with your own API key”'),
       `. ${PROVIDER_RULES} Every scenario above is a real recorded race you can replay.`,
     );
+  };
   // Where the runner takes a visitor's own key, that is offered beside it: one button, which opens the key box at
   // the top of the page. Nothing is sent anywhere until keys are added there.
   const ownKeyOffer = () =>
@@ -2383,7 +2385,7 @@ async function drawLive(v) {
       ' Your keys pay, race by race. This page keeps them in this tab, and sends the ones a race needs to the race runner. What happens to them is said in full beside the fields.',
     );
   if (!runner) {
-    box.replaceChildren(title, closed(keysOffered), keysOffered ? ownKeyOffer() : null);
+    box.replaceChildren(title, closed(keysOffered), ...(keysOffered ? [ownKeyOffer()] : [])); // a null here is printed as a word
     return;
   }
   if (!runner.options) {
@@ -2396,7 +2398,7 @@ async function drawLive(v) {
   const byKey = !session && keyMode && Boolean(ownOffer);
   if (!session && !byKey) {
     // no keys in and no invitation: nothing to type here, and one button where the runner takes a visitor's own key
-    box.replaceChildren(title, closed(Boolean(ownOffer) && keysOffered), ownOffer && keysOffered ? ownKeyOffer() : null);
+    box.replaceChildren(title, closed(Boolean(ownOffer) && keysOffered), ...(ownOffer && keysOffered ? [ownKeyOffer()] : []));
     return;
   }
   if (byKey) session = { token: null, races_left: null };
@@ -3690,14 +3692,14 @@ function testedNote(v) {
           'p',
           null,
           `We have raced this pair on this task ${plural(v.pairs, 'time')}, and ${shortName(v.better)} won ${v.wins[v.better]} of them against ${shortName(other)}. ` +
-            'Unless you have specific tolerance needs, there is no need to race these two head to head: you can save your API credits. You can still race them below.',
+            'Unless you have specific tolerance needs, there is no need to race these two head to head: you can save your API credits.',
         )
       : el(
           'p',
           null,
           v.pairs < rules.min_pairs
-            ? `These two have played ${ran} head to head, fewer than the ${rules.min_pairs} a recommendation needs. A race adds to the record.`
-            : `These two have played ${ran} head to head and neither is clearly ahead yet, so there is no recommendation. A race adds to the record.`,
+            ? `These two have played ${ran} head to head, fewer than the ${rules.min_pairs} a recommendation needs.`
+            : `These two have played ${ran} head to head and neither is clearly ahead yet, so there is no recommendation.`,
         ),
   );
 }

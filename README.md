@@ -349,7 +349,7 @@ says so and lists what exists. It never invents a match. (Output of Nov 26, 2026
 record, so the pair counts grow as live races are imported.)
 
 The page also lists every test the race runner offers that has no match on file yet, after the ones that do, and
-says so on its card: one can be chosen and raced live with your own API key, and its first race starts its record.
+says so on its card.
 That list is `site/data/library.json`, read from a Gladiator checkout (the runner's suite and each test's sealed
 package) by `uv run ledger library --core ../gladiator-core`. It holds only tests that generate a fresh world for
 each attempt: a fixed test is never raced with a visitor's own key. Nothing in it is a result, and nothing from it

@@ -50,29 +50,30 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header class="top">
-  <!-- The site bar, the same on every Gladiator Bench page (gladiatorbench.com, the app's pages): the name goes home
-       in the same tab, then Results, Plans, Getting started and Hackathon entry (this page, marked as open), then one
-       sand Sign in button. On a phone the links fold into a Menu (a <details>, so it needs no script). -->
-  <nav class="site-nav" aria-label="Gladiator Bench">
-    <a class="brand" href="https://gladiatorbench.com/"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3c-6.5 0-11 4.8-11 11.5V24l4 4h4v-9H9.5v-3h13v3H19v9h4l4-4v-9.5C27 7.8 22.5 3 16 3z" fill="#e8d6b0"/><path d="M16 3v9" stroke="#dd7430" stroke-width="3"/></svg>Gladiator Bench</a>
-    <div class="navlinks">
+<!-- The site bar, the same on every Gladiator Bench page (gladiatorbench.com, the app's pages): the name goes home
+     in the same tab, then Results, Plans, Getting started and Ledger (this page, marked as open), then one sand
+     Sign in button. It stays at the top while the page scrolls. In a narrow window the links fold into a Menu (a
+     <details>, so it needs no script). -->
+<nav class="site-nav" aria-label="Gladiator Bench">
+  <a class="brand" href="https://gladiatorbench.com/"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3c-6.5 0-11 4.8-11 11.5V24l4 4h4v-9H9.5v-3h13v3H19v9h4l4-4v-9.5C27 7.8 22.5 3 16 3z" fill="#e8d6b0"/><path d="M16 3v9" stroke="#dd7430" stroke-width="3"/></svg><span class="bn">Gladiator Bench</span></a>
+  <div class="navlinks">
+    <a href="https://results.gladiatorbench.com/">Results</a>
+    <a href="https://app.gladiatorbench.com/plans">Plans</a>
+    <a href="https://app.gladiatorbench.com/start">Getting started</a>
+    <a href="https://ledger.gladiatorbench.com/" aria-current="page">Ledger</a>
+  </div>
+  <a class="signin" href="https://app.gladiatorbench.com/signin">Sign in</a>
+  <details class="menu">
+    <summary>Menu</summary>
+    <div class="list">
       <a href="https://results.gladiatorbench.com/">Results</a>
       <a href="https://app.gladiatorbench.com/plans">Plans</a>
       <a href="https://app.gladiatorbench.com/start">Getting started</a>
-      <a href="https://ledger.gladiatorbench.com/" aria-current="page">Hackathon entry</a>
+      <a href="https://ledger.gladiatorbench.com/" aria-current="page">Ledger</a>
     </div>
-    <a class="signin" href="https://app.gladiatorbench.com/signin">Sign in</a>
-    <details class="menu">
-      <summary>Menu</summary>
-      <div class="list">
-        <a href="https://results.gladiatorbench.com/">Results</a>
-        <a href="https://app.gladiatorbench.com/plans">Plans</a>
-        <a href="https://app.gladiatorbench.com/start">Getting started</a>
-        <a href="https://ledger.gladiatorbench.com/" aria-current="page">Hackathon entry</a>
-      </div>
-    </details>
-  </nav>
+  </details>
+</nav>
+<header class="top">
   <p class="eyebrow">Ledger</p>
   <h1>Of these two models, which does <em>this</em> task better?</h1>
   <p class="lede">Ledger answers from head-to-head matches: two models play the same freshly generated worlds of a
@@ -184,8 +185,8 @@
 
 <footer class="foot">
   <p id="foot-view" class="small-print">Verdicts come from recorded matches you can replay here, and this page sends
-    nothing you type anywhere. This view cannot start a match: live races run on a separate race runner with your own
-    API key.</p>
+    nothing you type anywhere. This view cannot start a match. A live race runs on your own machine with your own API
+    key: two commands, in this project’s README. Read the note on provider rules there first.</p>
   <p class="small-print">Opponent suggestions use Epoch AI’s Capabilities Index (epoch.ai/benchmarks, CC BY 4.0). Built
     for the Relate by Neo4j Hackathon, 2026, on <a href="https://relatedb.ai" rel="noopener">Relate</a>.</p>
   <nav class="foot-nav" aria-label="Gladiator Bench, again">

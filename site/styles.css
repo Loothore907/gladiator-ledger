@@ -28,7 +28,8 @@
 }
 
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+/* --bar is the height of the site bar, which stays at the top of the window; what the page scrolls to stops below it. */
+html { --bar: 56px; -webkit-text-size-adjust: 100%; scroll-padding-top: var(--bar); }
 body {
   margin: 0;
   background: var(--bg);
@@ -59,7 +60,7 @@ h1 em { font-style: normal; text-decoration: underline; text-decoration-color: v
   #step-verdict { --wide: min(1400px, calc(100vw - 48px)); width: var(--wide); margin-left: calc((100% - var(--wide)) / 2); }
   .panes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr); column-gap: 28px; align-items: start; }
   .pane-first { grid-column: 1; grid-row: 1; } .pane-rest { grid-column: 1; grid-row: 2; }
-  .pane-graph { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 62px; max-height: calc(100vh - 74px); overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 12px 0; scrollbar-width: thin; }
+  .pane-graph { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: calc(var(--bar) + 62px); max-height: calc(100vh - var(--bar) - 74px); overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 12px 0; scrollbar-width: thin; }
   .pane-title { display: block; }
   .pane-graph .pair-graph { margin-top: 0; }
   /* in the pane a row's label goes above its cells, so a batch of 25 stays on one line */
@@ -129,8 +130,8 @@ select.own-level.serious { border-color: var(--warn); background: var(--warn-sof
 .race-faults li { color: var(--stop); font-weight: 600; }
 .race-mistakes li { overflow-wrap: anywhere; }
 .live-tally { margin: 0 0 10px; padding: 8px 12px; border-left: 4px solid var(--accent); background: var(--accent-soft); border-radius: 0 8px 8px 0; }
-/* What is chosen so far and the way back to the start: stays at the top of the window while the page scrolls. */
-.trail { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; padding: 8px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 2px 8px rgb(0 0 0 / 10%); }
+/* What is chosen so far and the way back to the start: stays under the site bar while the page scrolls. */
+.trail { position: sticky; top: var(--bar); z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; padding: 8px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 2px 8px rgb(0 0 0 / 10%); }
 .trail[hidden] { display: none; }
 #trail-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .trail button { flex: none; }
@@ -531,10 +532,15 @@ button.gdot:hover, button.gdot:focus-visible { outline: 2px solid var(--ink); ou
 /* The top and the foot run the full width of the window; their text keeps to the page's column (728px). */
 .top, .foot { max-width: none; padding-inline: max(16px, calc((100% - 728px) / 2)); }
 .top { padding-top: 34px; padding-bottom: 30px; background: linear-gradient(180deg, var(--arena2), var(--arena) 70%); color: var(--arena-ink); }
-.top a:focus-visible, .top button:focus-visible, .foot a:focus-visible { outline-color: var(--arena-focus); }
+.site-nav a:focus-visible, .top a:focus-visible, .top button:focus-visible, .foot a:focus-visible { outline-color: var(--arena-focus); }
 /* The site bar, the same on every Gladiator Bench page: the name goes home, then Results, Plans, Getting started
-   and Hackathon entry (this page, marked as open), then one sand Sign in button; on a phone a Menu. */
-.site-nav { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; min-height: 48px; margin: -14px 0 22px; }
+   and Ledger (this page, marked as open), then one sand Sign in button; on a phone a Menu. It stays at the top of the
+   window while the page scrolls, slim, as on the app's signed-in pages (owner, 2026-12-16 and 2026-12-22). */
+.site-nav {
+  position: sticky; top: 0; z-index: 40; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px;
+  min-height: var(--bar); padding: 6px max(16px, calc((100% - 728px) / 2)); background: var(--arena2);
+  color: var(--arena-ink); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08);
+}
 .brand {
   display: flex; align-items: center; gap: 10px; margin: 0; color: var(--arena-ink); text-decoration: none;
   font: 800 21px var(--display); font-stretch: 118%; letter-spacing: 0; text-transform: none;
@@ -549,7 +555,8 @@ button.gdot:hover, button.gdot:focus-visible { outline: 2px solid var(--ink); ou
   background: var(--sand); color: var(--sand-ink); font-size: 15px; font-weight: 600; text-decoration: none; white-space: nowrap;
 }
 .site-nav .signin:hover { background: var(--sand-hover); }
-/* A phone: the links fold into a Menu that opens as a list under the bar. */
+/* A narrow window: the links fold into a Menu that opens as a list under the bar, and scrolls by itself when the
+   window is too short for it (the bar does not move, so the page cannot bring the rest of the list into view). */
 .site-nav .menu { display: none; margin: 0; }
 .site-nav .menu summary {
   display: flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, 0.55);
@@ -559,11 +566,12 @@ button.gdot:hover, button.gdot:focus-visible { outline: 2px solid var(--ink); ou
 .site-nav .menu summary:hover, .site-nav .menu[open] summary { background: rgba(255, 255, 255, 0.12); }
 .site-nav .menu summary:focus-visible { outline: 3px solid var(--arena-focus); outline-offset: 2px; }
 .site-nav .menu .list {
-  position: absolute; z-index: 50; top: 100%; left: -16px; right: -16px; display: flex; flex-direction: column;
-  padding: 4px 16px 12px; background: var(--arena2); box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
+  position: absolute; z-index: 50; top: 100%; left: 0; right: 0; display: flex; flex-direction: column;
+  max-height: calc(100vh - var(--bar)); max-height: calc(100dvh - var(--bar)); overflow-y: auto; overscroll-behavior: contain;
+  padding: 4px max(16px, calc((100% - 728px) / 2)) 12px; background: var(--arena2); box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
 }
 .site-nav .menu .list a {
-  display: flex; align-items: center; min-height: 44px; color: var(--arena-ink); font-size: 16px; font-weight: 500;
+  flex: none; display: flex; align-items: center; min-height: 44px; color: var(--arena-ink); font-size: 16px; font-weight: 500;
   text-decoration: none; border-top: 1px solid rgba(255, 255, 255, 0.12);
 }
 .site-nav .menu .list a:hover, .site-nav .menu .list a[aria-current="page"] { text-decoration: underline; text-underline-offset: 4px; }
@@ -621,11 +629,16 @@ button:not(.quiet):not(.card):hover:enabled { filter: brightness(1.12); }
 #all-models-row { margin: 0 0 10px; }
 #all-models-row[hidden] { display: none; } /* .check sets a display, which would win over the attribute */
 .foot-nav { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: 13px; }
-@media (max-width: 600px) {
+/* The links fold where they would no longer fit on the bar's one row, so the bar never grows to two. */
+@media (max-width: 820px) {
   .navlinks { display: none; }
-  .site-nav { gap: 10px; }
+  .site-nav { gap: 4px 10px; }
   .site-nav .signin { margin-left: auto; min-height: 40px; padding: 0 14px; }
   .site-nav .menu { display: block; }
+}
+@media (max-width: 600px) {
+  html { --bar: 48px; }
+  .site-nav { padding-block: 4px; }
   .keys-grid { grid-template-columns: 1fr; }
 }
 /* A narrow phone: a smaller name and buttons, as on the app's pages, so the bar stays one row where it can. */
@@ -633,6 +646,10 @@ button:not(.quiet):not(.card):hover:enabled { filter: brightness(1.12); }
   .site-nav .brand { gap: 8px; font-size: 16px; }
   .site-nav .brand .mark { width: 26px; height: 26px; }
   .site-nav .signin, .site-nav .menu summary { padding: 0 12px; font-size: 14px; }
+}
+/* The narrowest phones: the helmet alone, with the name still there for a screen reader. */
+@media (max-width: 380px) {
+  .site-nav .bn { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 
 /* ---- the run pane before a race (owner, 2026-11-29): a small note, short tolerance cards, the record folded --- */
