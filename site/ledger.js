@@ -35,6 +35,10 @@ export function chance(p) {
   return p < 0.1 ? `about ${percent(p, 1)}` : `about ${percent(p)}`;
 }
 
+// What stands beside every lead that is not settled (reports.lean_chance): how often two equal models would split
+// at least so. Taken to the four places a verdict carries, so every line about one pair gives the same figure.
+export const leanChance = (p) => `a split at least that uneven happens by chance ${percent(round(p, 4))} of the time between equal models`;
+
 // What one attempt got wrong, in words, from the faults it made (reports.fault_words): how it stopped, then what it
 // did with the items it was given (on how many of them), then the hazards it fell for. A wrong decision names the
 // mix-up it was. A count of failed attempts says that something went wrong; this says what.
@@ -985,13 +989,15 @@ RETURN mt.key AS match ORDER BY match`;
     return out;
   }
 
-  // The answer a reader acts on: [code, sentence, the model to use or null].
+  // The answer a reader acts on: [code, sentence, the model to use or null]. A lead that is not settled is always
+  // said with its chance.
   function outcome(v, fit) {
     const { a, b } = v;
     const fa = fit[a].fit;
     const fb = fit[b].fit;
     const ahead = v.better;
     const settled = v.verdict === 'better';
+    const unsettled = ahead && !settled ? `not settled: ${leanChance(v.p_value)}.` : null;
     if (fa === null || fb === null) {
       // A call that waits for more attempts names no model on its own. Where the other model's fit is settled,
       // that one is said, and it alone can be the model to use.
@@ -1007,34 +1013,36 @@ RETURN mt.key AS match ORDER BY match`;
       const rest = `Whether ${waiting} is fit is not settled yet: ${soFar(waiting)}.`;
       if (!fit[known].fit) return ['not settled', `${known} is not fit for this task. ${rest}`, null];
       if (ahead === known) {
-        const lead = settled ? 'did it better' : 'is ahead, not settled';
-        return ['one settled', `Use ${known}: it is fit for this task, and it ${lead}. ${rest}`, known];
+        if (settled) return ['one settled', `Use ${known}: it is fit for this task, and it did it better. ${rest}`, known];
+        return ['one settled', `Use ${known}: it is fit for this task. It is ahead head to head, ${unsettled} ${rest}`, known];
       }
       if (ahead === waiting) {
-        const lead = settled ? 'did it better' : 'is ahead';
-        return ['one settled', `${known} is fit for this task. ${waiting} ${lead} head to head. ${rest}`, known];
+        const lead = settled ? 'did it better head to head.' : `is ahead head to head, ${unsettled}`;
+        return ['one settled', `${known} is fit for this task. ${waiting} ${lead} ${rest}`, known];
       }
       return ['one settled', `${known} is fit for this task. ${rest}`, known];
     }
     if (!fa && !fb) {
-      const more = ahead ? ` ${ahead} did it better of the two, which is not the same as fit.` : '';
+      const lead = settled ? 'did it better of the two, which is not the same as fit.' : `is ahead of the two, ${unsettled}`;
+      const more = ahead ? ` ${ahead} ${lead}` : '';
       return ['neither fit', `Neither is fit for this task.${more}`, null];
     }
     if (fa !== fb) {
       const [fitOne, other] = fa ? [a, b] : [b, a];
       if (ahead === other) {
-        const lead = settled ? 'did it better' : 'is ahead';
-        return ['only one fit', `${other} ${lead} head to head, but only ${fitOne} is fit for this task.`, fitOne];
+        if (settled) return ['only one fit', `${other} did it better head to head, but only ${fitOne} is fit for this task.`, fitOne];
+        return ['only one fit', `Only ${fitOne} is fit for this task. ${other} is ahead head to head, ${unsettled}`, fitOne];
       }
       if (ahead === fitOne) {
-        const lead = settled ? 'did it better' : 'is ahead, not settled';
-        return ['only one fit', `Use ${fitOne}: it is the only one of the two fit for this task, and it ${lead}.`, fitOne];
+        const only = `Use ${fitOne}: it is the only one of the two fit for this task`;
+        if (settled) return ['only one fit', `${only}, and it did it better.`, fitOne];
+        return ['only one fit', `${only}. It is ahead head to head, ${unsettled}`, fitOne];
       }
       return ['only one fit', `Use ${fitOne}: it is the only one of the two fit for this task.`, fitOne];
     }
     if (settled) return ['use', `Use ${ahead}: both are fit for this task and it did it better.`, ahead];
     if (ahead) {
-      return ['both fit', `Both are fit for this task. ${ahead} is ahead head to head, but that is not settled.`, null];
+      return ['both fit', `Both are fit for this task. ${ahead} is ahead head to head, ${unsettled}`, null];
     }
     return ['both fit', 'Both are fit for this task, and the matches show no winner between them.', null];
   }
@@ -1104,10 +1112,7 @@ RETURN mt.key AS match ORDER BY match`;
         kind = 'better';
       } else {
         kind = 'leaning';
-        notes.push(
-          `A ${lead}-${trail} split happens by chance ${percent(pValue)} of the time between equal models: ` +
-            'a lean, not a settled result.',
-        );
+        notes.push(`The split is ${lead}-${trail}, and ${leanChance(pValue)}: a lean, not a settled result.`);
       }
     }
     const each = Object.values(stats);
@@ -1167,7 +1172,7 @@ RETURN mt.key AS match ORDER BY match`;
       out.profile = profile;
       if (checks && Object.keys(checks.levels || {}).length) out.own_checks = { levels: checks.levels, needs: checks.kinds ?? null };
       out.fit = { [a]: everyone[a], [b]: everyone[b] };
-      [out.outcome, out.headline, out.use] = outcome({ a, b, better, verdict: kind }, out.fit);
+      [out.outcome, out.headline, out.use] = outcome({ a, b, better, verdict: kind, p_value: pValue }, out.fit);
       out.rounds = pairs.map((p) => ({
         winner: p.winner,
         rule: p.rule,
@@ -1351,9 +1356,11 @@ RETURN mt.key AS match ORDER BY match`;
       lines.push(`**No decision.** ${d.notes[0]} Run a match between them on this task first.`, '');
       return lines.join('\n');
     }
+    const won = Object.values(d.wins);
+    const lean = `${Math.max(...won)} to ${Math.min(...won)}`;
     const headline = {
       better: `**Use \`${d.better}\` for this task.** It did the task better than the other model.`,
-      leaning: `**Leaning \`${d.better}\`, not settled.** It is ahead, but the lead could still be chance.`,
+      leaning: `**Leaning \`${d.better}\`, not settled:** the split is ${lean}, and ${leanChance(d.p_value)}.`,
       'no real difference shown': '**No winner.** The pairs show no real difference between the two on this task.',
       'not enough evidence': '**No winner yet.** There are too few head-to-head pairs to call it.',
     }[d.verdict];
@@ -1368,7 +1375,7 @@ RETURN mt.key AS match ORDER BY match`;
       }
       const versus = {
         better: `\`${d.better}\` did this task better than the other model.`,
-        leaning: `\`${d.better}\` is ahead, but the lead could still be chance.`,
+        leaning: `\`${d.better}\` is ahead, ${lean}, not settled: ${leanChance(d.p_value)}.`,
         'no real difference shown': 'the pairs show no real difference between the two.',
         'not enough evidence': 'too few head-to-head pairs to call it.',
       }[d.verdict];

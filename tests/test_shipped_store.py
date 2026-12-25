@@ -1,11 +1,13 @@
 """The shipped store must match the records shipped beside it: a judge's clean clone gives the same answers."""
 
+import itertools
+import re
 from pathlib import Path
 
 import pytest
 import relate
 
-from ledger import cli, publish
+from ledger import cli, publish, reports
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 STORE = DATA / "ledger.rl"
@@ -73,6 +75,16 @@ def test_a_split_two_equal_models_would_usually_produce_names_nobody_ahead(capsy
         assert v["verdict"] == "no real difference shown" and v["better"] is None
         assert "ahead" not in v["headline"] and "neither is ahead" in " ".join(v["notes"])
     assert cli.verdict(str(STORE), "refund-queue", a, b, profile="personal", until=until)["verdict"] == "better"
+    # the README goes on to where the two stood on Dec 23
+    later = cli.parse_until("2026-12-23")
+    access = cli.verdict(str(STORE), "access-review", a, b, profile="personal", until=later)
+    assert (access["wins"][a], access["wins"][b], access["verdict"]) == (20, 24, "no real difference shown")
+    stock = cli.verdict(str(STORE), "inventory-transfer", a, b, profile="personal", until=later)
+    assert (stock["wins"][a], stock["wins"][b], stock["ties"], stock["verdict"]) == (34, 25, 3, "leaning")
+    assert f"{stock['p_value']:.0%}" == "30%" and f"{cli.sign_test_p(11, 5):.0%}" == "21%"
+    cli.print_verdict(stock)
+    split = "34 to 25: a split at least that uneven happens by chance 30% of the time between equal models"
+    assert f"Head to head: Leaning {a}, not settled ({split})\n" in capsys.readouterr().out
     # the printed verdict says which conditions it was played under, before any count
     cli.print_verdict(cli.verdict(str(STORE), "inventory-transfer", a, b, profile="personal", until=until))
     shown = capsys.readouterr().out
@@ -116,4 +128,65 @@ def test_the_store_can_be_asked_directly_and_a_question_says_what_it_needs(capsy
 @pytest.mark.skipif(not STORE.exists(), reason="no shipped store in this checkout")
 def test_recommend_runs_on_the_shipped_store():
     rec = cli.recommend(str(STORE), None, budget=0.05, suite="small-tier")
-    assert rec["models"] and rec["verdict"] in {"pick", "leaning", "tie", "not enough evidence"}
+    said = {"pick", "leaning", "no real difference shown", "not enough evidence", cli.ONLY_ONE}
+    assert rec["models"] and rec["verdict"] in said | {"the ranking and the head to head disagree"}
+    # what it answers on each workflow, from a small budget up: a winner is named on one of the four
+    haiku, luna = "anthropic:claude-haiku-5-5", "openai:gpt-6-luna"
+    for task, budget, want in (
+        ("refund-queue", 0.004, (cli.ONLY_ONE, None, luna)),
+        ("refund-queue", 0.006, ("no real difference shown", None, None)),
+        ("refund-queue", 0.02, ("no real difference shown", None, None)),
+        ("refund-queue", 0.1, ("not enough evidence", None, None)),
+        ("access-review", 0.004, ("not enough evidence", None, None)),
+        ("access-review", 0.02, ("no real difference shown", None, None)),
+        ("incident-triage", 0.0025, (cli.ONLY_ONE, None, luna)),
+        ("incident-triage", 0.02, ("pick", haiku, None)),
+        ("inventory-transfer", 0.006, ("leaning", haiku, None)),
+        ("inventory-transfer", 0.02, ("leaning", haiku, None)),
+        ("inventory-transfer", 0.035, ("not enough evidence", None, None)),
+        ("inventory-transfer", 0.1, ("not enough evidence", None, None)),
+    ):
+        got = cli.recommend(str(STORE), task, budget=budget)
+        assert (got["verdict"], got["pick"], got.get("only")) == want, (task, budget)
+
+
+@pytest.mark.skipif(not STORE.exists(), reason="no shipped store in this checkout")
+def test_every_headline_on_record_says_a_lead_only_as_far_as_its_chance_allows():
+    """Every pair that has met, at a loose and a strict tolerance: a lead that is not settled is said with its own
+    chance, and from an even chance up nobody is said to be ahead."""
+    met = cli.rows(str(STORE), "MATCH (t:Test) RETURN t.id AS t ORDER BY t")
+    models = [r["m"] for r in cli.rows(str(STORE), "MATCH (m:Model) RETURN m.name AS m ORDER BY m")]
+    seen = {"leaning": 0, "no real difference shown": 0, "better": 0}
+    said = 0
+    for task in [r["t"] for r in met]:
+        for a, b in itertools.combinations([m for m in models if not m.startswith("epoch:")], 2):
+            if cli.verdict(str(STORE), task, a, b)["verdict"] not in seen:
+                continue  # never met, or too few scenarios: no lead is said
+            for profile in ("personal", "enterprise"):
+                v = cli.verdict(str(STORE), task, a, b, profile=profile)
+                line, chance = v["headline"], reports.lean_chance(v["p_value"])
+                seen[v["verdict"]] += 1
+                where = (task, a, b, profile, line)
+                if v["verdict"] == "leaning":
+                    # (one model not fit and the other still open: the sentence is about fitness alone)
+                    assert cli.CLEAR_P <= v["p_value"] < cli.LEVEL_P and "did it better" not in line, where
+                    said += f"not settled: {chance}." in line
+                    assert (f"not settled: {chance}." in line) == ("ahead" in line), where
+                else:
+                    assert "ahead" not in line and "by chance" not in line, where
+                if v["verdict"] == "no real difference shown":
+                    assert v["better"] is None and "did it better" not in line, where
+    assert all(seen.values()) and said, (seen, said)
+
+
+def test_what_every_chance_leaves_out_is_said_alike_in_the_readme_and_on_the_page():
+    said = (
+        "Each chance is worked out as if the number of scenarios had been fixed beforehand. In fact, scenarios were "
+        "added over time, and many pairs were compared, so a result near the 5% line is less certain than its figure "
+        "suggests."
+    )
+    root = DATA.parent
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    assert said in [" ".join(p.split()) for p in readme.split("\n\n")]  # a paragraph of its own
+    page = (root / "site" / "app.js").read_text(encoding="utf-8")
+    assert said in "".join(re.findall(r"'([^'\n]*)'", page.split("const CHANCE_NOTE =")[1].split(";")[0]))

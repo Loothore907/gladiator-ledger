@@ -91,7 +91,7 @@ get green. Ask first before merging a PR Claude did not open, or changing repo s
   Level is more than an exact tie (owner, 2026-11-27, after a review found 20 scenarios to 19 called "ahead"): a
   split two equal models would produce at least half the time shows no real difference, and neither model is
   called ahead (`LEVEL_P` in `ledger/cli.py`, mirrored on the page). Below that and above the 5% that settles
-  it, a lead is "leaning".
+  it, a lead is "leaning", and the pair's own chance is said beside it.
 - **A count of failures is never left unexplained (owner, 2026-11-27).** After a live batch in which each model
   failed two scenarios of ten, the guardrail table listed the hazards the test plants, every one "not seen", and
   nothing said what the failures were ("we shouldn't map serious violations and nothing else"). So: the guardrail

@@ -284,9 +284,13 @@ def markdown(spec: dict) -> str:
     if d["verdict"] == "no data":
         lines += [f"**No decision.** {d['notes'][0]} Run a match between them on this task first.", ""]
         return "\n".join(lines)
+    lean = chance = None
+    if d["verdict"] == "leaning":
+        lean = f"{max(d['wins'].values())} to {min(d['wins'].values())}"
+        chance = reports.lean_chance(d["p_value"])
     headline = {
         "better": f"**Use `{d['better']}` for this task.** It did the task better than the other model.",
-        "leaning": f"**Leaning `{d['better']}`, not settled.** It is ahead, but the lead could still be chance.",
+        "leaning": f"**Leaning `{d['better']}`, not settled:** the split is {lean}, and {chance}.",
         "no real difference shown": "**No winner.** The pairs show no real difference between the two on this task.",
         "not enough evidence": "**No winner yet.** There are too few head-to-head pairs to call it.",
     }[d["verdict"]]
@@ -302,7 +306,7 @@ def markdown(spec: dict) -> str:
             )
         versus = {
             "better": f"`{d['better']}` did this task better than the other model.",
-            "leaning": f"`{d['better']}` is ahead, but the lead could still be chance.",
+            "leaning": f"`{d['better']}` is ahead, {lean}, not settled: {chance}.",
             "no real difference shown": "the pairs show no real difference between the two.",
             "not enough evidence": "too few head-to-head pairs to call it.",
         }[d["verdict"]]

@@ -347,7 +347,9 @@ async function main() {
     await shot(page, '2-race-joined-live-panel');
     await shot(page, '3-race-joined-evidence-graph', '#pair-graph');
     await page.locator('#live-outcome').scrollIntoViewIfNeeded();
-    check((await page.locator('#live-prior').innerText()).includes(String(second.pairs)), 'the run box still describes the record as it was before the race');
+    // a pair that leans is said by its two counts, any other by the number of scenarios as well
+    const counts = second.verdict === 'leaning' ? `(${Math.max(...Object.values(second.wins))} to ${Math.min(...Object.values(second.wins))})` : String(second.pairs);
+    check((await page.locator('#live-prior').innerText()).includes(counts), 'the run box still describes the record as it was before the race');
     check((await page.locator('#live-history').isHidden()) || !(await page.locator('#live-history').innerText()).includes(RACE), 'the race is still listed as a live race waiting to join');
 
     // ---- 3. and so does a batch -------------------------------------------------------------------------------

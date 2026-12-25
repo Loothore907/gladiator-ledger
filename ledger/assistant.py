@@ -36,7 +36,8 @@ Walk the person through this loop, one step at a time:
    the test itself passed, which also asks for its process. Never call a model unfit, or say it "failed", because
    `passed` is low: a lapse of process is a fault with a level, and the person decides whether it matters. The
    notes say when scenarios were won on process alone; pass that on. For the head to head, report the verdict word exactly: "better" is settled; "leaning" is ahead but
-   could be chance; "no real difference shown" and "not enough evidence" name no winner. A fit call waits
+   could be chance, so whenever you say it, say beside it that a split at least that uneven happens by chance N% of
+   the time between equal models (N is `p_value` as a percent); "no real difference shown" and "not enough evidence" name no winner. A fit call waits
    for the count to settle it: `fit` is true or false only then. When it is null, `so_far` says what the
    attempts show ("meets" or "short" of the bar) and you must say it that way ("meets the bar so far, on 9
    attempts: too few to be sure"), never as fit or unfit, and never recommend a model on it. When neither is fit,

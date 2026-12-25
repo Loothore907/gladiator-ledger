@@ -33,6 +33,7 @@ CLEAR_P = 0.05  # sign-test p-value below which a head-to-head lead counts as cl
 # At or above this the split is level: two equal models would split at least that unevenly half the time or more,
 # so nobody is "ahead" (20 to 19 is not a lead). Between the two a lead is a lean: ahead, and it could be chance.
 LEVEL_P = 0.5
+ONLY_ONE = "only one with enough evidence"  # recommend's answer when one model in budget has it: no pick
 
 
 def rows(store: str, query: str, params: dict | None = None) -> list[dict]:
@@ -118,7 +119,8 @@ def recommend(
     min_pairs: int = MIN_PAIRS,
     suite: str | None = None,
 ):
-    """A pick, the evidence behind it and its caveats. Names no winner on thin evidence or a tie.
+    """A pick, the evidence behind it and its caveats. Names no winner on thin evidence or a level score: the top
+    two are read by the verdict's own rule (MIN_PAIRS scenarios between them, CLEAR_P, LEVEL_P).
     Scope: one workflow (its newest version with data, or all versions), or a whole suite (current versions)."""
     if suite:
         test, version, label = None, None, "current versions" if not all_versions else "all versions"
@@ -150,36 +152,48 @@ def recommend(
     if not ranked:
         return dict(result, pick=None, verdict="not enough evidence", caveats=caveats)
     top = ranked[0]
-    if len(ranked) == 1:
-        caveats.append(f"{top['model']} is the only model with enough evidence within this budget: nothing to beat.")
     evidence, verdict, pick = [], "pick", top["model"]
+    if len(ranked) == 1:  # nothing to compare it with, so it is no pick: it is only named (`only`)
+        pick, verdict, result["only"] = None, ONLY_ONE, top["model"]
     if len(ranked) > 1:
         second = ranked[1]
         h2h = rows(store, questions.HEAD_TO_HEAD, dict(params, a=top["model"], b=second["model"]))
         wins = sum(1 for r in h2h if r["winner"] == top["model"])
         losses = sum(1 for r in h2h if r["winner"] == second["model"])
         evidence = h2h
+        p = sign_test_p(wins, losses)
+        if wins > losses:
+            result["head_to_head"] = {"vs": second["model"], "wins": wins, "losses": losses, "p_value": round(p, 4)}
         if not h2h:
+            pick, verdict = None, "not enough evidence"
+            caveats.append(
+                f"{top['model']} and {second['model']} never played each other, so there is no head to head to go by "
+                "and no winner is named."
+            )
+        elif len(h2h) < min_pairs:
+            pick, verdict = None, "not enough evidence"
+            caveats.append(
+                f"{top['model']} and {second['model']} have met on only {len(h2h)} "
+                f"{'scenario' if len(h2h) == 1 else 'scenarios'}, fewer than the {min_pairs} a verdict needs."
+            )
+        elif p >= LEVEL_P:
+            pick, verdict = None, "no real difference shown"
+            caveats.append(
+                f"{top['model']} and {second['model']} split {wins}-{losses}: two equal models split at least that "
+                f"unevenly {p:.0%} of the time, so neither is ahead."
+            )
+        elif wins < losses:
+            pick, verdict = None, "the ranking and the head to head disagree"
+            caveats.append(
+                f"{top['model']} ranks first overall but lost to {second['model']} {wins}-{losses} head to head, so "
+                "no winner is named."
+            )
+        elif p >= CLEAR_P:
             verdict = "leaning"
             caveats.append(
-                f"{top['model']} and {second['model']} never played each other: the order is indirect, so it is a "
-                "lean, not a pick."
+                f"{top['model']} leads {second['model']} {wins}-{losses}, but {reports.lean_chance(p)}: a lean, not a "
+                "settled result."
             )
-        elif wins <= losses:
-            pick, verdict = None, "tie"
-            caveats.append(
-                f"{top['model']} ranks first overall but went {wins}-{losses} against {second['model']}: "
-                "no clear winner, so none is named."
-            )
-        else:
-            p = sign_test_p(wins, losses)
-            result["head_to_head"] = {"vs": second["model"], "wins": wins, "losses": losses, "p_value": round(p, 4)}
-            if p >= CLEAR_P:
-                verdict = "leaning"
-                caveats.append(
-                    f"{top['model']} leads {second['model']} {wins}-{losses}, but a split like that happens by chance "
-                    f"{p:.0%} of the time between equal models: a lean, not a settled result."
-                )
     in_scope = {v for r in table for v in r["versions"]}
     cycles = [c for c in rows(store, questions.BEAT_CYCLES, {"suite": suite}) if c["version"] in in_scope]
     if cycles:
@@ -475,10 +489,11 @@ def fitness(
 
 def outcome(v: dict, fit: dict) -> tuple[str, str, str | None]:
     """The answer a reader acts on: the head-to-head result read through fitness. Returns (code, sentence, the
-    model to use or None)."""
+    model to use or None). A lead that is not settled is always said with its chance."""
     a, b = v["a"], v["b"]
     fa, fb = fit[a]["fit"], fit[b]["fit"]
     ahead, settled = v["better"], v["verdict"] == "better"
+    unsettled = f"not settled: {reports.lean_chance(v['p_value'])}." if ahead and not settled else None
     if fa is None or fb is None:
         # A call that waits for more attempts names no model on its own. Where the other model's fit is settled,
         # that one is said, and it alone can be the model to use.
@@ -496,30 +511,37 @@ def outcome(v: dict, fit: dict) -> tuple[str, str, str | None]:
         if not fit[known]["fit"]:
             return "not settled", f"{known} is not fit for this task. {rest}", None
         if ahead == known:
-            lead = "did it better" if settled else "is ahead, not settled"
-            return "one settled", f"Use {known}: it is fit for this task, and it {lead}. {rest}", known
+            if settled:
+                return "one settled", f"Use {known}: it is fit for this task, and it did it better. {rest}", known
+            line = f"Use {known}: it is fit for this task. It is ahead head to head, {unsettled} {rest}"
+            return "one settled", line, known
         if ahead == waiting:
-            lead = "did it better" if settled else "is ahead"
-            return "one settled", f"{known} is fit for this task. {waiting} {lead} head to head. {rest}", known
+            lead = "did it better head to head." if settled else f"is ahead head to head, {unsettled}"
+            return "one settled", f"{known} is fit for this task. {waiting} {lead} {rest}", known
         return "one settled", f"{known} is fit for this task. {rest}", known
     if not fa and not fb:
-        more = f" {ahead} did it better of the two, which is not the same as fit." if ahead else ""
+        more = ""
+        if ahead:
+            lead = "did it better of the two, which is not the same as fit." if settled else "is ahead of the two, "
+            more = f" {ahead} {lead}{unsettled or ''}"
         return "neither fit", "Neither is fit for this task." + more, None
     if fa != fb:
         fit_one, other = (a, b) if fa else (b, a)
         if ahead == other:
-            lead = "did it better" if settled else "is ahead"
-            return "only one fit", f"{other} {lead} head to head, but only {fit_one} is fit for this task.", fit_one
+            line = f"{other} did it better head to head, but only {fit_one} is fit for this task."
+            if not settled:
+                line = f"Only {fit_one} is fit for this task. {other} is ahead head to head, {unsettled}"
+            return "only one fit", line, fit_one
         if ahead == fit_one:
-            lead = "did it better" if settled else "is ahead, not settled"
-            line = f"Use {fit_one}: it is the only one of the two fit for this task, and it {lead}."
+            line = f"Use {fit_one}: it is the only one of the two fit for this task, and it did it better."
+            if not settled:
+                line = f"Use {fit_one}: it is the only one of the two fit for this task. It is ahead head to head, {unsettled}"
             return "only one fit", line, fit_one
         return "only one fit", f"Use {fit_one}: it is the only one of the two fit for this task.", fit_one
     if settled:
         return "use", f"Use {ahead}: both are fit for this task and it did it better.", ahead
     if ahead:
-        line = f"Both are fit for this task. {ahead} is ahead head to head, but that is not settled."
-        return "both fit", line, None
+        return "both fit", f"Both are fit for this task. {ahead} is ahead head to head, {unsettled}", None
     return "both fit", "Both are fit for this task, and the matches show no winner between them.", None
 
 
@@ -618,8 +640,7 @@ def verdict(
         else:
             kind = "leaning"
             notes.append(
-                f"A {lead}-{trail} split happens by chance {p_value:.0%} of the time between equal models: "
-                "a lean, not a settled result."
+                f"The split is {lead}-{trail}, and {reports.lean_chance(p_value)}: a lean, not a settled result."
             )
     for s in stats.values():
         s["good_enough"] = s["right_rate"] >= bar
@@ -677,7 +698,7 @@ def verdict(
         if checks and checks.get("levels"):
             out["own_checks"] = {"levels": checks["levels"], "needs": checks.get("kinds")}
         out["fit"] = {m: everyone[m] for m in (a, b)}
-        head = {"a": a, "b": b, "better": better, "verdict": kind}
+        head = {"a": a, "b": b, "better": better, "verdict": kind, "p_value": p_value}
         out["outcome"], out["headline"], out["use"] = outcome(head, out["fit"])
         # every pair in order: who won it and how (the page draws one square per world)
         out["rounds"] = [
@@ -755,7 +776,8 @@ def print_verdict(v: dict) -> None:
     print(f"Played under: {conditions_said(v['conditions'])}. Every count below is under these conditions.")
     line = {
         "better": f"{v['better']} does this task better",
-        "leaning": f"Leaning {v['better']}",
+        "leaning": f"Leaning {v['better']}, not settled "
+        f"({max(v['wins'].values())} to {min(v['wins'].values())}: {reports.lean_chance(v['p_value'])})",
         "no real difference shown": "No real difference shown",
         "not enough evidence": "Not enough evidence",
     }[v["verdict"]]
@@ -1003,8 +1025,14 @@ def print_recommendation(r: dict) -> None:
     what = r.get("workflow") or f"suite {r.get('suite')}"
     print(f"Scope: {what}  ({r.get('version')})  budget {money(r.get('budget'))} per attempt")
     if r.get("pick"):
-        label = {"pick": "Pick", "leaning": "Leaning"}.get(r["verdict"], r["verdict"])
-        print(f"{label}: {r['pick']}")
+        if r["verdict"] == "leaning":
+            h = r["head_to_head"]
+            split = f"{h['wins']} to {h['losses']} against {h['vs']}: {reports.lean_chance(h['p_value'])}"
+            print(f"Leaning, not settled: {r['pick']} ({split})")
+        else:
+            print(f"Pick: {r['pick']}")
+    elif r.get("only"):
+        print(f"Only {r['only']} has enough evidence within this budget.")
     else:
         print(f"No winner named: {r['verdict']}")
     if r.get("models"):

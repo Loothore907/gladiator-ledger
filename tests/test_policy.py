@@ -81,14 +81,14 @@ def test_outcome_reads_the_head_to_head_through_fitness():
 
         return {"A": one(a), "B": one(b)}
 
-    won = {"a": "A", "b": "B", "better": "B", "verdict": "better"}
+    won = {"a": "A", "b": "B", "better": "B", "verdict": "better", "p_value": 0.01}
     assert cli.outcome(won, fit(True, True)) == ("use", "Use B: both are fit for this task and it did it better.", "B")
     code, line, use = cli.outcome(won, fit(True, False))
     assert code == "only one fit" and line == "B did it better head to head, but only A is fit for this task."
     assert use == "A"  # the model to act on is the fit one, not the head-to-head winner
     code, line, use = cli.outcome(won, fit(False, False))
     assert code == "neither fit" and "not the same as fit" in line and use is None
-    level = {"a": "A", "b": "B", "better": None, "verdict": "no real difference shown"}
+    level = {"a": "A", "b": "B", "better": None, "verdict": "no real difference shown", "p_value": 1.0}
     assert cli.outcome(level, fit(True, True))[::2] == ("both fit", None)
     # a call that waits for more attempts names no model on its own (owner, 2026-11-27)
     code, line, use = cli.outcome(level, fit(None, None))
@@ -103,8 +103,45 @@ def test_outcome_reads_the_head_to_head_through_fitness():
     assert "it is short of the bar so far, on 9 attempts" in line
     code, line, use = cli.outcome(won, fit(True, None))
     assert (code, use) == ("one settled", "A") and "B did it better head to head" in line and not line.startswith("Use")
-    lean = {"a": "A", "b": "B", "better": "A", "verdict": "leaning"}
-    assert "not settled" in cli.outcome(lean, fit(True, True))[1]
+
+
+def test_every_headline_on_a_lead_that_is_not_settled_gives_its_chance():
+    """The six places a lead can stand in the headline: not settled, the chance is said; settled, as before."""
+    chance = "not settled: a split at least that uneven happens by chance 30% of the time between equal models."
+
+    def lines(a, b, better):
+        fit = {m: {"fit": x, "so_far": "meets" if x is None else None, "attempts": 9} for m, x in (("A", a), ("B", b))}
+        head = {"a": "A", "b": "B", "better": better}
+        lean = cli.outcome(dict(head, verdict="leaning", p_value=0.2976), fit)
+        won = cli.outcome(dict(head, verdict="better", p_value=0.01), fit)
+        assert (lean[0], lean[2] is None) == (won[0], won[2] is None) or lean[0] == "both fit"
+        return lean[1], won[1]
+
+    rest = "Whether B is fit is not settled yet: it meets the bar so far, on 9 attempts."
+    assert lines(True, None, "A") == (
+        f"Use A: it is fit for this task. It is ahead head to head, {chance} {rest}",
+        f"Use A: it is fit for this task, and it did it better. {rest}",
+    )
+    assert lines(True, None, "B") == (
+        f"A is fit for this task. B is ahead head to head, {chance} {rest}",
+        f"A is fit for this task. B did it better head to head. {rest}",
+    )
+    assert lines(False, False, "A") == (
+        f"Neither is fit for this task. A is ahead of the two, {chance}",
+        "Neither is fit for this task. A did it better of the two, which is not the same as fit.",
+    )
+    assert lines(True, False, "B") == (
+        f"Only A is fit for this task. B is ahead head to head, {chance}",
+        "B did it better head to head, but only A is fit for this task.",
+    )
+    assert lines(True, False, "A") == (
+        f"Use A: it is the only one of the two fit for this task. It is ahead head to head, {chance}",
+        "Use A: it is the only one of the two fit for this task, and it did it better.",
+    )
+    assert lines(True, True, "A") == (
+        f"Both are fit for this task. A is ahead head to head, {chance}",
+        "Use A: both are fit for this task and it did it better.",
+    )
 
 
 def test_verdict_without_a_profile_is_unchanged_and_with_one_adds_fitness():
