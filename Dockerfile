@@ -13,7 +13,7 @@
 # image is rebuilt upstream, as a reviewed PR. The digests are each image's multi-platform index.
 # BASE names the pinned stage below unless --build-arg BASE= swaps in another image; then that stage is skipped.
 ARG BASE=python-base
-FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS python-base
+FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS python-base
 FROM ghcr.io/astral-sh/uv:0.11@sha256:77280f2f771df71f90786c314fe1bbc1e023feac652969bbf139c280babf2eb7 AS uv
 FROM ${BASE}
 
